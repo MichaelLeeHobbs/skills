@@ -6,8 +6,11 @@ move, and keep parallel sessions from taking the same ID.
 
 ## How big a file may get
 
-A file in `docs/srs/` holds at most **60 requirement rows and 300 lines**. Past either limit,
-`srs-lint` reports `area-size` and you split the file before going on.
+An area or interface file holds at most **60 requirement rows and 300 lines**. Past either limit,
+`srs-lint` reports `area-size` and you split the file before going on. The top `README.md` and
+`trace.md` are exempt: the change log and the trace are one short line per decision or verdict, read by
+date or by ID rather than end to end. An interface spec past the limit is split into smaller contracts,
+each with its own version, not into sub-areas.
 
 - **Human review.** A careful reviewer judges about one row a minute, and review quality drops after
   about an hour. 60 rows is one sitting. A 190-row area takes three, and nobody does three.
@@ -59,6 +62,9 @@ is left behind: no copy, no pointer row, no `Superseded by`. Git history records
 - A copy left behind is two rows with the same meaning. A reviewer reads both, and an agent edits
   whichever it finds first. `srs-lint` reports `duplicate-text` for two live rows (not Superseded,
   not Rejected) with the same requirement text.
+- Two rows that genuinely require the same thing in different contexts ("shall record an audit
+  event" under both Strikes and DMCA) are reworded to name their context, which also makes each one
+  testable on its own.
 - The prefix records where a row was born, not where it lives. `MOD-GEN-03` inside `dmca.md` is
   correct. Say so in its source note (`moved from the general sub-area when the area was split`).
 - `Superseded by` stays for what it means: the requirement changed. A move is not a change.
@@ -101,14 +107,19 @@ changes ID, so accept rows on the main line, not on long-lived branches.
 
 1. Run `srs-lint` on the current SRS. Each `area-size` finding is a file to split; `duplicate-text`
    findings are copies left by earlier moves.
-2. For each copy pair, keep the row with the older ID (the one tests, trace and decisions cite) and
-   delete the other. If the copy was Accepted and the original was not, ask the developer which wording
-   stands before deleting anything, and log their answer.
+2. For each copy pair, keep the row with the older ID (the one tests, trace and decisions cite) and ask
+   the developer to reject the other as a duplicate, logged in the change log like any decision. Never
+   delete a row: its ID would vanish, could be handed out again, and any test or trace line citing it
+   would point at nothing. If the copy was Accepted and the original was not, ask which wording stands.
 3. Split each oversized area into a folder as above, one change per area, so each review shows only
-   moved rows. Update the top README's Areas row to the folder.
+   moved rows. Update the top README's Areas row to the folder. A folder that already has a
+   `README.md` (for example `interfaces/README.md`) is an index: list its files there or keep naming
+   them in the top Areas section; either satisfies `srs-lint`. The srs-verify completeness summary then
+   shows one line per sub-area file instead of one per area.
 4. A single decisions log: move each entry into its own file under the decisions folder. Keep its
    existing ID (an `ID: D-42` line, or a file named `0042-<slug>.md`) so citations still match. Name new
-   records by date and slug from then on. Run `srs-lint --decisions <folder>`: any
+   records by date and slug from then on. `--decisions-since` keeps working across the switch: a
+   date-named record counts as newer than any letter-prefixed one (`adr-0010-...`), whatever the sort. Run `srs-lint --decisions <folder>`: any
    `decision-id-collision` it reports is an old collision. Give one record of each pair a new ID and
    update the rows that cite it.
 5. Record the change in the README: the Decisions convention names the folder and the naming scheme,

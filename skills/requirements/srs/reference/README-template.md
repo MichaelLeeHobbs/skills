@@ -30,7 +30,7 @@ These rules govern every file in this folder. Skills and agents that read or wri
 
 **Files.** `README.md` (this file), one `<area>.md` per area with nested headings for sub-areas,
 `interfaces/<name>.md` for contracts other code builds against (each with its own semver in its header),
-and `trace.md`, which only the verifier writes. A file holds at most 60 requirement rows and 300 lines.
+and `trace.md`, which only the verifier writes. An area or interface file holds at most 60 requirement rows and 300 lines.
 A larger area is a folder, `<area>/README.md` (its purpose, code and a table of its files) plus one
 `<area>/<sub-area>.md` per sub-area. A row that moves keeps its ID and leaves no copy behind.
 

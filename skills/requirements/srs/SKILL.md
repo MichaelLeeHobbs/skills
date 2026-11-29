@@ -39,7 +39,7 @@ add it only on the developer's yes. Skip this when the README records that they 
   it anywhere in the SRS, counting Superseded and Rejected rows and rows that moved to another file.
 - **A move keeps its ID.** A row moved to another file or sub-area keeps its ID, text and status, and
   leaves nothing behind: no copy, no pointer row, no `Superseded by`. Superseding means the text changed.
-- **Keep files small.** At most 60 rows and 300 lines per file. Past that, split the area into a folder
+- **Keep files small.** At most 60 rows and 300 lines per area or interface file. Past that, split the area into a folder
   with one file per sub-area ([large SRSs](reference/scaling.md)).
 - **Never write `trace.md`.** Verdicts belong to verification, and whoever built the work never marks it Met.
 - **Write requirements, not designs.** One behaviour per row, `shall` / `should` / `may`, verifiable,

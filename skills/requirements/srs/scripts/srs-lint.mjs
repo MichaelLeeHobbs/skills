@@ -166,7 +166,7 @@ function loadSrs(srsDir) {
 // ---- end of the SRS parsing block.
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const namesPath = (body, path) => new RegExp(`(^|[^\\w./-])(\\./)?${escapeRe(path)}($|[^\\w.-])`, 'im').test(body);
+const namesPath = (body, path) => new RegExp(`(^|[^\\w./-])(\\./)?${escapeRe(path)}($|[^\\w.-])`, 'm').test(body);
 const isReadme = (f) => posix.basename(f).toLowerCase() === 'readme.md';
 const normalText = (t) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
 
@@ -181,13 +181,16 @@ function lint(srsDir, limits) {
   for (const r of srs.requirements) rowsIn.set(r.file, (rowsIn.get(r.file) ?? 0) + 1);
   for (const f of srs.areaFiles) {
     const rows = rowsIn.get(f) ?? 0;
-    const lines = readFileSync(join(srsDir, f), 'utf8').split(/\r?\n/).length;
+    const lines = readFileSync(join(srsDir, f), 'utf8').replace(/\r?\n$/, '').split(/\r?\n/).length;
     const over = [
       rows > limits.maxRows ? `${rows} requirement rows (limit ${limits.maxRows})` : null,
       lines > limits.maxLines ? `${lines} lines (limit ${limits.maxLines})` : null,
     ].filter(Boolean);
     if (over.length) {
-      add('area-size', f, 0, `${over.join(' and ')}: split it into one file per sub-area under a folder, moving whole sub-areas so every ID keeps its prefix`);
+      const fix = f.startsWith('interfaces/')
+        ? 'split the contract into smaller interface specs, each with its own version'
+        : 'split it into one file per sub-area under a folder, moving whole sub-areas so every ID keeps its prefix';
+      add('area-size', f, 0, `${over.join(' and ')}: ${fix}`);
     }
   }
 
@@ -246,7 +249,7 @@ function lint(srsDir, limits) {
     const first = byText.get(key);
     if (!first) byText.set(key, r);
     else {
-      add('duplicate-text', r.file, r.line, `same requirement text as ${first.id} at ${first.file}:${first.line}; keep one row (a moved row keeps its original ID and leaves no copy behind)`, r.id);
+      add('duplicate-text', r.file, r.line, `same requirement text as ${first.id} at ${first.file}:${first.line}; if it is a copy left by a move, ask the developer to reject it as a duplicate (never delete a row), and if both are meant, reword each to name its context`, r.id);
     }
   }
 
@@ -281,7 +284,8 @@ function lint(srsDir, limits) {
         const local = posix.relative(base, a);
         const localFolder = isReadme(a) ? `${posix.dirname(local)}/` : null;
         const ownerText = readFileSync(join(srsDir, owner), 'utf8');
-        if (!namesPath(ownerText, local) && !(localFolder && namesPath(ownerText, localFolder))) {
+        const namedAbove = namesPath(body, a);
+        if (!namedAbove && !namesPath(ownerText, local) && !(localFolder && namesPath(ownerText, localFolder))) {
           add('area-index', owner, 0, `${local} is not listed in this folder's index`);
         }
       }
@@ -421,7 +425,11 @@ function lintDecisions(srsDir, decisionsDir, since, findings) {
   };
   for (const f of records) {
     const stem = basename(f).replace(/\.md$/i, '');
-    if (since !== null && stem.toLowerCase() < since.toLowerCase()) continue;
+    // Dated names (2026-11-28-...) are the newest scheme but sort before prefixed ones (adr-0010-...), so
+    // across schemes the digit-led name is the newer one rather than whichever sorts later.
+    const digitLed = /^\d/.test(stem);
+    const older = since !== null && (digitLed === /^\d/.test(since) ? stem.toLowerCase() < since.toLowerCase() : !digitLed);
+    if (older) continue;
     const d = readDecision(readFileSync(f, 'utf8'));
     const id = d.id ?? stem;
     claim(byId, id, f, `decision ID ${id}`);

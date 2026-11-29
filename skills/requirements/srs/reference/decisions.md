@@ -48,7 +48,8 @@ Never write "SRS: update when built" in a plan. That is the gap this page exists
 Write each decision as its own file in the decisions folder, named `YYYY-MM-DD-<slug>.md`
 (`2026-11-28-hex-escape-switch.md`). Do not pick the next counter number: two sessions working at once
 both pick it. [Large SRSs](scaling.md) explains why a date and slug cannot collide silently. A repo whose
-existing records use counters keeps them; only new records use the date form.
+existing records use counters keeps them; only new records use the date form. `--decisions-since` treats
+a date-named record as newer than any letter-prefixed one (`adr-0010-...`), so the cut-off still holds.
 
 ## What counts as a decision's ID
 

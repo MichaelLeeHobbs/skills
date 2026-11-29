@@ -54,7 +54,43 @@ const cases = {
   'fence-and-column-order': ['bad-pri', 'bad-verify'],
   'split-area-problems': ['area-index', 'area-index'],
   'moved-row-copy': ['duplicate-text'],
+  'area-size': ['area-size'],
 };
+
+test('area-size counts lines as wc -l does, so a file at exactly the limit passes', () => {
+  assert.equal(run(fixture('clean'), '--max-lines', '25').code, 0, 'clean/auth.md is 25 lines');
+  assert.equal(run(fixture('clean'), '--max-lines', '24').code, 1);
+});
+
+test('area-size on an interface spec says to split the contract, not into sub-areas', () => {
+  const json = JSON.parse(run(fixture('clean'), '--max-lines', '5', '--json').out);
+  const iface = json.findings.find((f) => f.file === 'interfaces/connector.md');
+  assert.ok(iface, JSON.stringify(json.findings));
+  assert.match(iface.message, /smaller interface specs/);
+});
+
+test('a prose README in a folder does not unlist files the top Areas section names', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('clean'), dir, { recursive: true });
+    writeFileSync(join(dir, 'interfaces', 'README.md'), '# Interfaces\n\nContracts other code builds against.\n');
+    const readme = join(dir, 'README.md');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('| Connector API |', '| Interfaces | [interfaces/](interfaces/README.md) | Index |\n| Connector API |'));
+    const r = run(dir, '--json');
+    assert.equal(r.code, 0, r.out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--decisions-since across schemes: dated records count as newer than prefixed ones', () => {
+  const since = (name) => {
+    const r = run(fixture('decisions/srs'), '--decisions', fixture('decisions/records-mixed-schemes'), '--decisions-since', name, '--json');
+    return JSON.parse(r.out).findings.map((f) => f.decision).sort();
+  };
+  assert.deepEqual(since('adr-0010-old-attempts'), ['2026-11-28-new-thing', 'adr-0010-old-attempts']);
+  assert.deepEqual(since('2026-11-28'), ['2026-11-28-new-thing']);
+});
 
 test('a split area folder indexed by its own README, with a moved row that kept its ID, is clean', () => {
   const r = rules('split-area');
@@ -116,7 +152,7 @@ test('area-size: --max-rows and --max-lines lower the limits', () => {
   assert.equal(r.code, 1);
   const msgs = JSON.parse(r.out).findings.map((f) => `${f.rule} ${f.file} ${f.message}`);
   assert.equal(msgs.length, 1, msgs.join('\n'));
-  assert.match(msgs[0], /^area-size auth\.md 6 requirement rows \(limit 5\) and 26 lines \(limit 10\)/);
+  assert.match(msgs[0], /^area-size auth\.md 6 requirement rows \(limit 5\) and 25 lines \(limit 10\)/);
 });
 
 test('decisions sharing an ID or a bare sequence number collide; same-day dated names do not', () => {

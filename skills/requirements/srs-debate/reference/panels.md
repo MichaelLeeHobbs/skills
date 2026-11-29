@@ -17,7 +17,12 @@ Flag:
 - numbers with no unit, window, tolerance or load ("within 2 seconds" at what volume, measured where);
 - rows that a cheap, useless build would satisfy (a lockout that unlocks itself after one second);
 - conditions with no stated outcome: what happens on failure, on timeout, on bad input;
-- two rows that contradict each other, or a row that contradicts an interface spec.
+- two rows that contradict each other, or a row that contradicts an interface spec;
+- the same behaviour written separately per surface (posts, chat, comments): ask whether it is one rule
+  for every surface, and if so, propose one row that the surfaces cite;
+- an entity two areas describe differently (other fields, other states): propose a shared model in
+  `interfaces/`, which the areas cite;
+- a permission, setting or role with two spellings, or missing from the SRS's registry.
 
 For each, write the question you would send the customer and the rewrite that removes the guess.
 
@@ -41,7 +46,11 @@ Flag:
 - compound rows: two behaviours in one row, which split into two IDs;
 - the wrong Verify method (a load claim marked Test with no load test possible, a UI flow marked
   Inspection);
-- rows whose proof needs a fact the document does not give (which roles, which limits).
+- rows whose proof needs a fact the document does not give (which roles, which limits);
+- a limit with no default, range, owner (who may change it) or reason, or one stated outside the Limits
+  rows; a list a user can grow with no ceiling an operator can set (OWASP API4:2023);
+- a row a person applies by hand (a moderator using a severity scale, a reviewer using a checklist) that
+  they could not apply on one quick read: propose the plainer wording or a worked example.
 
 For each, give the test or check you would run against the rewrite.
 
@@ -64,7 +73,9 @@ Flag:
 - gold-plating: a row nobody asked for, with no source note pointing at a user need;
 - implementation leaking in: a library, table, framework, file or algorithm named in an area file
   (interface specs may name shapes; that is their job);
-- areas growing past what the Purpose section describes.
+- areas growing past what the Purpose section describes;
+- a rule restated in another row, in the same or other words: keep the one row that owns it and have the
+  others cite its ID. Copies drift apart when the rule changes.
 
 ## Cross-examination pairs
 

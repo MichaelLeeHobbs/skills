@@ -121,12 +121,16 @@ function loadSrs(srsDir) {
   const skipped = [];
   const files = listMarkdown(srsDir, skipped);
   const rel = (f) => relative(srsDir, f).split(sep).join('/');
-  const srs = { readme: null, trace: null, areaFiles: [], requirements: [], tables: [], unreadable: skipped.map(rel) };
+  const srs = { readme: null, changelog: null, trace: null, areaFiles: [], requirements: [], tables: [], unreadable: skipped.map(rel) };
   for (const f of files) {
     const r = rel(f);
     const text = readFileSync(f, 'utf8');
     if (r.toLowerCase() === 'readme.md') {
       srs.readme = { file: r, text };
+      continue;
+    }
+    if (r.toLowerCase() === 'changelog.md') {
+      srs.changelog = { file: r, text };
       continue;
     }
     if (r.toLowerCase() === 'trace.md') {

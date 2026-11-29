@@ -85,6 +85,20 @@ function tmpCopy(name) {
   return dir;
 }
 
+test('CHANGELOG.md is not an area: a row quoted in it is not a requirement', () => {
+  const dir = tmpCopy('clean');
+  try {
+    const quoted = '| ID | Requirement | Pri | Verify | Status |\n|---|---|---|---|---|\n| LOG-OLD-01 | The system shall be quoted. | P1 | Test | Accepted |\n';
+    writeFileSync(join(dir, 'srs', 'CHANGELOG.md'), `# Change log\n\n- 2026-11-29: Quoted a row.\n\n${quoted}`);
+    const r = run([join(dir, 'srs'), '--tests', join(dir, 'tests'), '--json']);
+    const out = JSON.parse(r.out);
+    assert.equal(out.areas.some((a) => a.area === 'CHANGELOG.md'), false);
+    assert.equal(out.total.accepted, 4);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('--write-summary replaces only the block between the markers', () => {
   const dir = tmpCopy('clean');
   try {

@@ -38,7 +38,8 @@ add it only on the developer's yes. Skip this when the README records that they 
 - **IDs are never reused.** The next number for a prefix is one more than the highest ever used with
   it anywhere in the SRS, counting Superseded and Rejected rows and rows that moved to another file.
 - **A move keeps its ID.** A row moved to another file or sub-area keeps its ID, text and status, and
-  leaves nothing behind: no copy, no pointer row, no `Superseded by`. Superseding means the text changed.
+  leaves nothing behind: no copy, no pointer row, no `Superseded by`. Its source note says where it moved
+  from. Superseding means the text changed.
 - **One rule, one home.** Each rule lives in one row. Another area that depends on it cites that row's
   ID in its Requirement text and never restates it. A restated rule is fixed by citing the home and
   retiring the copies by rejection ([one rule, one home](reference/one-rule-one-home.md)).
@@ -59,14 +60,17 @@ add it only on the developer's yes. Skip this when the README records that they 
    capability lists, roadmaps and decision records, tests, routes, schemas, CLI commands, config.
 2. Propose the area list and sub-areas (area code, file name, one line each) and the Out of scope lines,
    drawn from "won't", "not planned" and "non-goal" statements. An area you expect to pass 60 rows
-   starts as a folder with one file per sub-area. If the repo has no decision records folder, propose
-   `docs/decisions/` with one file per decision named `YYYY-MM-DD-<slug>.md`
-   ([large SRSs](reference/scaling.md) says why). Ask the developer to confirm before you draft rows.
+   starts as a folder with one file per sub-area. Propose the layout that scales
+   ([bootstrap](reference/bootstrap.md)): `docs/decisions/` with one file per decision named
+   `YYYY-MM-DD-<slug>.md`, and `docs/srs/CHANGELOG.md` merged with `merge=union`. Ask the developer to
+   confirm before you draft rows.
 3. Draft Proposed rows for 3 to 5 areas. Every row gets a source note under its table naming where it
    came from (`AUTH-USR-04: source: docs/user/capabilities.md "Lockout"; tests/auth.spec.js:40`). A
    test proves something exists, not that it is required: say so when a test is the only source.
 4. Present the batch: per area, the rows and a one-line question. Accept answers like "accept all but
    04, defer 07, reject 09". Apply them as in mode 4, run the check, then present the next batch.
+5. Once the first areas are accepted, run the limits sweep; when every area is presented, list the
+   documents the SRS absorbed and propose retiring them. [Bootstrap](reference/bootstrap.md) has both.
 
 ## Mode 2: add or change from a decision, conversation, ticket or idea
 
@@ -77,6 +81,9 @@ in the same step.
 1. Read the area files it touches and search every SRS file for the behaviour, by its numbers and key
    nouns: duplicates, rows it contradicts (a different number, a different rule) and Out of scope lines
    it collides with. If another area already holds the rule, cite its ID rather than writing it again.
+   If the same behaviour appears in another area, ask "per surface, or one rule for every surface?";
+   if another area defines the same entity, suggest a shared model; use registered names. An idea for
+   later is a row for the developer to defer ([rules that cross areas](reference/cross-cutting.md)).
 2. Draft the new or replacement rows as Proposed, with a source note naming the conversation or ticket.
    When the rule being changed is restated elsewhere, fix every copy in the same change.
 3. Report: rows added (IDs), existing rows touched or superseded on acceptance (IDs), conflicts and
@@ -94,8 +101,8 @@ it and do not build to it until it is Accepted. Name the new IDs in the build's 
 1. Map their words to IDs. If any decision is ambiguous ("accept the auth ones"), list the IDs you read
    it as and confirm before writing anything.
 2. Set each Status. For an accepted replacement, set the old row to `Superseded by <new ID>`.
-3. Add one change-log line per decision, newest first, naming every ID explicitly (no ranges) with the
-   date and their words: `- 2026-11-24: Accepted AUTH-USR-03, AUTH-USR-04; deferred AUTH-SES-03 until
+3. Add one line per decision to `CHANGELOG.md` (the README's Change log on an SRS that has none), newest
+   first, naming every ID explicitly (no ranges) with the date and their words: `- 2026-11-24: Accepted AUTH-USR-03, AUTH-USR-04; deferred AUTH-SES-03 until
    mobile ships. "Five attempts, not three."`
 
 ## Mode 5: interface specs
@@ -108,9 +115,10 @@ version and supersedes the rows it changes.
 
 When `srs-lint` reports `area-size`, or a sub-area belongs in another file, follow
 [large SRSs](reference/scaling.md): move whole sub-areas into `<area>/<sub-area>.md`, index them in
-`<area>/README.md`, and name the folder in the top README's Areas. IDs do not change. Make the move its
-own change so the review shows only moved rows. An existing SRS on the old layout follows its migration
-steps.
+`<area>/README.md`, which holds no rows, and name the folder in the top README's Areas. IDs do not
+change. Make the move its own change so the review shows only moved rows, and prove it with
+`--compare` against a copy from before the move: `0 differ` goes in the change's description. An
+existing SRS on the old layout follows its migration steps.
 
 ## Check
 
@@ -130,6 +138,8 @@ cannot collide. `near-duplicate` (similar text in two areas) and `cite-target` (
 missing, Rejected or out-of-date ID) mean a rule has more than one home: follow
 [one rule, one home](reference/one-rule-one-home.md). If the README records other size limits, pass them as `--max-rows <n>` and
 `--max-lines <n>`.
+`--compare <old copy>` reports every row added, removed or changed since that copy (the proof
+for a move). `--list deferred` prints the parked rows instead of checking.
 Add `--json` for a machine-readable list. Exit 0 means clean. Exit 1 lists findings as
 `file:line: rule: message`: fix every one and run it again; never report the work done with findings
 open. Exit 2 means a wrong path or option, or the script could not run; it prints why.

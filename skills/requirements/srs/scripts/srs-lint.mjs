@@ -6,12 +6,16 @@ const DEFAULT_MAX_ROWS = 60;
 const DEFAULT_MAX_LINES = 300;
 
 const USAGE = `Usage: node srs-lint.mjs <srs-dir> [--decisions <dir> [--decisions-since <name>]]
-                     [--max-rows <n>] [--max-lines <n>] [--json]
+                     [--max-rows <n>] [--max-lines <n>] [--compare <old-srs-dir>] [--json]
+       node srs-lint.mjs <srs-dir> --list <status> [--json]
 
 Checks the format of a Software Requirements Specification folder (usually docs/srs).
 --decisions also flags decision records in <dir> that no SRS file cites, and records that share an ID.
 --decisions-since skips records whose file name sorts before <name> (records older than the SRS).
 --max-rows and --max-lines set the size past which a file must be split (default ${DEFAULT_MAX_ROWS} rows, ${DEFAULT_MAX_LINES} lines).
+--compare also reports every row added, removed or changed since <old-srs-dir> (a copy of the SRS before
+  a move), ignoring which file a row lives in. An empty result proves a move changed nothing.
+--list prints the rows with that status (for example deferred) instead of checking; it exits 0.
 Exit 0 clean, 1 findings, 2 usage error or the script could not run.`;
 
 // ---- SRS parsing. srs-verify/scripts/srs-coverage.mjs carries its own copy of this block because each
@@ -126,12 +130,16 @@ function loadSrs(srsDir) {
   const skipped = [];
   const files = listMarkdown(srsDir, skipped);
   const rel = (f) => relative(srsDir, f).split(sep).join('/');
-  const srs = { readme: null, trace: null, areaFiles: [], requirements: [], tables: [], unreadable: skipped.map(rel) };
+  const srs = { readme: null, changelog: null, trace: null, areaFiles: [], requirements: [], tables: [], unreadable: skipped.map(rel) };
   for (const f of files) {
     const r = rel(f);
     const text = readFileSync(f, 'utf8');
     if (r.toLowerCase() === 'readme.md') {
       srs.readme = { file: r, text };
+      continue;
+    }
+    if (r.toLowerCase() === 'changelog.md') {
+      srs.changelog = { file: r, text };
       continue;
     }
     if (r.toLowerCase() === 'trace.md') {
@@ -208,6 +216,18 @@ function nearDuplicateWaivers(srsDir, areaFiles) {
   return waived;
 }
 
+// One string per list item, its indented continuation lines folded in.
+function logItems(lines) {
+  const items = [];
+  const fenced = fenceTracker();
+  for (const l of lines) {
+    if (fenced(l)) continue;
+    if (/^\s*[-*+]\s|^#{1,6}\s/.test(l) || !items.length) items.push(l);
+    else if (l.trim()) items[items.length - 1] += ` ${l.trim()}`;
+  }
+  return items;
+}
+
 function lint(srsDir, limits) {
   const srs = loadSrs(srsDir);
   const findings = [];
@@ -232,6 +252,19 @@ function lint(srsDir, limits) {
     }
   }
 
+  // A split area's rules live only in its sub-area files, so a reader never asks whether parent rows overlap them.
+  for (const f of srs.areaFiles) {
+    if (isReadme(f)) {
+      const first = srs.requirements.find((r) => r.file === f);
+      if (first) add('area-parent', f, first.line, `a folder index holds no requirement rows: move them into a sub-area file in ${posix.dirname(f)}/ (a general.md if none fits); IDs do not change`);
+      continue;
+    }
+    const folder = f.replace(/\.md$/i, '');
+    if (statOrNull(join(srsDir, folder))?.isDirectory()) {
+      add('area-parent', f, 0, `${f} sits next to the folder ${folder}/: move its rows into the folder's sub-area files and its purpose into ${folder}/README.md, then remove ${f}`);
+    }
+  }
+
   if (srs.requirements.length === 0) {
     add('no-requirements', '.', 0, 'no requirement tables found (a table whose header starts | ID | Requirement |)');
   }
@@ -249,7 +282,7 @@ function lint(srsDir, limits) {
     }
     if (byId.has(r.id)) {
       const first = byId.get(r.id);
-      add('duplicate-id', r.file, r.line, `${r.id} is already defined at ${first.file}:${first.line}; IDs are never reused`, r.id);
+      add('duplicate-id', r.file, r.line, `${r.id} is already defined at ${first.file}:${first.line}; IDs are never reused. If two branches took the same number, the one merged second gives its Proposed row the next free number and updates every citation of it (source notes, decision records, tests); an Accepted row never changes ID`, r.id);
       continue;
     }
     byId.set(r.id, r);
@@ -344,7 +377,11 @@ function lint(srsDir, limits) {
     const secs = sections(srs.readme.text);
     const find = (name) => secs.find((s) => s.name === name);
     for (const name of ['purpose', 'scope', 'out of scope', 'user classes', 'conventions', 'areas', 'completeness summary', 'change log']) {
-      if (!find(name)) add('readme-section', file, 0, `README has no "## ${name[0].toUpperCase()}${name.slice(1)}" section`);
+      if (name === 'change log' && srs.changelog) continue;
+      if (!find(name)) {
+        const hint = name === 'change log' ? ' and there is no CHANGELOG.md' : '';
+        add('readme-section', file, 0, `README has no "## ${name[0].toUpperCase()}${name.slice(1)}" section${hint}`);
+      }
     }
     const starts = srs.readme.text.split(SUMMARY_START).length - 1;
     const ends = srs.readme.text.split(SUMMARY_END).length - 1;
@@ -389,12 +426,12 @@ function lint(srsDir, limits) {
     }
 
     const log = find('change log');
-    if (log) {
-      const items = [];
-      for (const b of log.body) {
-        if (/^\s*[-*+]\s/.test(b.text) || !items.length) items.push(b.text);
-        else if (b.text.trim()) items[items.length - 1] += ` ${b.text.trim()}`;
-      }
+    const readmeItems = log ? logItems(log.body.map((b) => b.text)) : [];
+    if (srs.changelog && readmeItems.some((t) => /^\s*[-*+]\s/.test(t))) {
+      add('change-log-home', file, log.line, 'the README\'s Change log holds entries but CHANGELOG.md exists: move them into CHANGELOG.md and leave the section a one-line pointer, so every decision has one home');
+    }
+    if (log || srs.changelog) {
+      const items = [...readmeItems, ...(srs.changelog ? logItems(srs.changelog.text.split(/\r?\n/)) : [])];
       for (const r of byId.values()) {
         if (r.status !== 'Accepted') continue;
         const acceptedRe = new RegExp(`\\baccept[a-z]*\\b[^.;"]*?(^|[^A-Z0-9-])${r.id}([^0-9]|$)`, 'i');
@@ -536,6 +573,56 @@ function lintDecisions(srsDir, decisionsDir, since, findings) {
   return checked;
 }
 
+const firstById = (rows) => {
+  const m = new Map();
+  for (const r of rows) if (r.id && !m.has(r.id)) m.set(r.id, r);
+  return m;
+};
+
+// Which file a row lives in is deliberately ignored: a move changes the file and nothing else.
+function compareSrs(oldDir, srs, findings) {
+  const old = loadSrs(oldDir);
+  for (const u of old.unreadable) findings.push({ rule: 'unreadable', file: `(old) ${u}`, line: 0, message: 'cannot be read in the old SRS, so the comparison is incomplete' });
+  const before = firstById(old.requirements);
+  const after = firstById(srs.requirements);
+  let differ = 0;
+  for (const [id, o] of before) {
+    const n = after.get(id);
+    if (!n) {
+      differ++;
+      findings.push({ rule: 'compare-removed', file: `(old) ${o.file}`, line: o.line, message: `${id} is in the old SRS and missing from the new one; a move keeps every row`, id });
+      continue;
+    }
+    const changed = ['text', 'pri', 'verify', 'statusCell'].filter((k) => (o[k] ?? '') !== (n[k] ?? ''));
+    if (changed.length) {
+      differ++;
+      const what = changed.map((k) => ({ text: 'Requirement', pri: 'Pri', verify: 'Verify', statusCell: 'Status' })[k]).join(', ');
+      findings.push({ rule: 'compare-changed', file: n.file, line: n.line, message: `${id} changed ${what} since the old SRS (${o.file}:${o.line}); a move changes nothing but the file`, id });
+    }
+  }
+  for (const [id, n] of after) {
+    if (before.has(id)) continue;
+    differ++;
+    findings.push({ rule: 'compare-added', file: n.file, line: n.line, message: `${id} is new since the old SRS; keep additions out of a move so the move reviews as rows only`, id });
+  }
+  if (old.requirements.length === 0) {
+    findings.push({ rule: 'compare-empty', file: '(old)', line: 0, message: 'the old SRS holds no requirement rows; is --compare pointed at the right folder?' });
+  }
+  return { rows: before.size, differ };
+}
+
+function listRows(srs, status, json) {
+  const rows = srs.requirements
+    .filter((r) => (r.status ?? '').toLowerCase() === status)
+    .map((r) => ({ id: r.id, file: r.file, line: r.line, pri: r.pri, text: r.text }));
+  if (json) console.log(JSON.stringify({ status, rows }, null, 2));
+  else {
+    for (const r of rows) console.log(`${r.file}:${r.line}: ${r.id} (${r.pri}): ${r.text}`);
+    console.log(`srs-lint: ${rows.length} ${status} row(s)`);
+  }
+  return 0;
+}
+
 function main(argv) {
   const args = argv.slice(2);
   if (args.includes('--help') || args.includes('-h')) {
@@ -568,6 +655,22 @@ function main(argv) {
     }
     limits[key] = v === null ? fallback : Number(v);
   }
+  const compareArg = takeValue('--compare');
+  const listArg = takeValue('--list');
+  if (compareArg === '' || listArg === '') {
+    console.error('--compare and --list each need a value.');
+    console.error(USAGE);
+    return 2;
+  }
+  const listStatus = listArg?.toLowerCase() ?? null;
+  if (listStatus !== null && !STATUS.map((s) => s.toLowerCase()).includes(listStatus)) {
+    console.error(`--list takes a status: ${STATUS.join(', ')}.`);
+    return 2;
+  }
+  if (listStatus !== null && (compareArg !== null || decisionsArg !== null)) {
+    console.error('--list prints rows only; run it without --compare or --decisions.');
+    return 2;
+  }
   const unknown = rest.filter((a) => a.startsWith('-'));
   if (unknown.length || rest.length !== 1) {
     console.error(unknown.length ? `Unknown option: ${unknown.join(' ')}` : 'Expected exactly one <srs-dir>.');
@@ -597,20 +700,25 @@ function main(argv) {
     console.error('The decisions folder and the SRS folder must not contain each other.');
     return 2;
   }
+  if (listStatus !== null) return listRows(loadSrs(dir), listStatus, json);
+  const compareDir = compareArg === null ? null : resolve(compareArg);
+  if (compareDir !== null && !isDir(compareDir)) {
+    console.error(`Not a directory: ${compareArg}`);
+    return 2;
+  }
   const { srs, findings } = lint(dir, limits);
   const decisions = decisionsDir === null ? undefined : lintDecisions(dir, decisionsDir, since, findings);
+  const compared = compareDir === null ? undefined : compareSrs(compareDir, srs, findings);
   const decisionsNote = decisions === undefined ? '' : `; ${decisions} decision record(s) checked`;
+  const compareNote = compared === undefined ? '' : `; ${compared.rows} row(s) compared with ${compareArg}, ${compared.differ} differ`;
   if (json) {
     console.log(
-      JSON.stringify({ ok: findings.length === 0, requirements: srs.requirements.length, files: srs.areaFiles.length, decisions, findings }, null, 2),
+      JSON.stringify({ ok: findings.length === 0, requirements: srs.requirements.length, files: srs.areaFiles.length, decisions, compared, findings }, null, 2),
     );
   } else {
     for (const f of findings) console.log(`${f.file}:${f.line}: ${f.rule}: ${f.message}`);
-    console.log(
-      findings.length
-        ? `srs-lint: ${findings.length} finding(s); ${srs.requirements.length} requirement row(s) in ${srs.areaFiles.length} file(s)${decisionsNote}`
-        : `srs-lint: clean; ${srs.requirements.length} requirement row(s) in ${srs.areaFiles.length} file(s)${decisionsNote}`,
-    );
+    const counts = `${srs.requirements.length} requirement row(s) in ${srs.areaFiles.length} file(s)${decisionsNote}${compareNote}`;
+    console.log(findings.length ? `srs-lint: ${findings.length} finding(s); ${counts}` : `srs-lint: clean; ${counts}`);
   }
   return findings.length ? 1 : 0;
 }

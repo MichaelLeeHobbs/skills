@@ -170,6 +170,43 @@ const namesPath = (body, path) => new RegExp(`(^|[^\\w./-])(\\./)?${escapeRe(pat
 const isReadme = (f) => posix.basename(f).toLowerCase() === 'readme.md';
 const normalText = (t) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
 
+const ID_IN_TEXT = /(?<![A-Za-z0-9-])[A-Z][A-Z0-9]*-[A-Z][A-Z0-9]*-\d{2,}(?![\w-])/g;
+// Backticks let a requirement name an outside identifier shaped like an ID (`ISO-IEC-27001`).
+const citedIds = (text) => [...new Set(text.replace(/`[^`]*`/g, ' ').match(ID_IN_TEXT) ?? [])];
+
+// Near-duplicate tuning, chosen against restated rules and template-shaped rows; see reference/one-rule-one-home.md.
+const NEAR_DUP_JACCARD = 0.6;
+const NEAR_DUP_MIN_WORDS = 5;
+const BOILERPLATE_SHARE = 0.25;
+const BOILERPLATE_MIN_ROWS = 20;
+const STOP_WORDS = new Set(
+  'a an the and or nor but if then than of to in on at by for with from into onto as is are was were be been being it its this that these those each every any all no not shall should may must will can system'.split(' '),
+);
+const contentWords = (text) =>
+  normalText(text.replace(ID_IN_TEXT, ' '))
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && !STOP_WORDS.has(w) && (w.length > 1 || /\d/.test(w)))
+    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+const pairKey = (a, b) => (a < b ? `${a} ${b}` : `${b} ${a}`);
+
+// A line outside tables such as "UPL-CNF-02: distinct from MED-UPL-07: <why>" waives the near-duplicate
+// check for every ID before "distinct from" paired with every ID after it.
+function nearDuplicateWaivers(srsDir, areaFiles) {
+  const waived = new Set();
+  for (const f of areaFiles) {
+    const fenced = fenceTracker();
+    for (const line of readFileSync(join(srsDir, f), 'utf8').split(/\r?\n/)) {
+      if (fenced(line) || line.trim().startsWith('|')) continue;
+      const m = /\bdistinct from\b/i.exec(line);
+      if (!m) continue;
+      const before = line.slice(0, m.index).match(ID_IN_TEXT) ?? [];
+      const after = line.slice(m.index).match(ID_IN_TEXT) ?? [];
+      for (const a of before) for (const b of after) waived.add(pairKey(a, b));
+    }
+  }
+  return waived;
+}
+
 function lint(srsDir, limits) {
   const srs = loadSrs(srsDir);
   const findings = [];
@@ -235,6 +272,19 @@ function lint(srsDir, limits) {
         add('supersede-target', r.file, r.line, `superseded by ${r.supersededBy}, which is ${target.status}; a row is superseded only once its replacement is Accepted`, r.id);
       }
     }
+    if (r.text && r.status !== null && !['Superseded', 'Rejected'].includes(r.status)) {
+      for (const c of citedIds(r.text)) {
+        const target = byId.get(c);
+        if (c === r.id || (target && target.status === null)) continue;
+        if (!target) add('cite-target', r.file, r.line, `cites ${c}, which does not exist`, r.id);
+        else if (target.status === 'Rejected') add('cite-target', r.file, r.line, `cites ${c}, which is Rejected; cite the row that holds the rule now`, r.id);
+        else if (target.status === 'Superseded') {
+          add('cite-target', r.file, r.line, `cites ${c}, which is superseded${target.supersededBy ? `; cite ${target.supersededBy} instead` : ''}`, r.id);
+        } else if (r.status === 'Accepted' && target.status !== 'Accepted') {
+          add('cite-target', r.file, r.line, `is Accepted but cites ${c}, which is ${target.status}; a row is accepted only with or after the rule it cites`, r.id);
+        }
+      }
+    }
     const interfaceRow = r.file.startsWith('interfaces/');
     if (!interfaceRow && r.text && !/\b(shall|should|may)\b/i.test(r.text) && ['Proposed', 'Accepted'].includes(r.status)) {
       add('wording', r.file, r.line, 'requirement uses none of shall / should / may', r.id);
@@ -243,14 +293,43 @@ function lint(srsDir, limits) {
 
   // Interface rows legitimately repeat shapes (two fields "shall be a string"), so only area rows count.
   const byText = new Map();
+  const compared = [];
   for (const r of srs.requirements) {
     if (!r.text || r.file.startsWith('interfaces/') || ['Superseded', 'Rejected'].includes(r.status)) continue;
     const key = normalText(r.text);
     const first = byText.get(key);
-    if (!first) byText.set(key, r);
-    else {
+    if (!first) {
+      byText.set(key, r);
+      compared.push({ r, key, words: contentWords(r.text) });
+    } else {
       add('duplicate-text', r.file, r.line, `same requirement text as ${first.id} at ${first.file}:${first.line}; if it is a copy left by a move, ask the developer to reject it as a duplicate (never delete a row), and if both are meant, reword each to name its context`, r.id);
     }
+  }
+
+  // Only across files: rows in one file are read side by side, and a sub-area's rows often share a template.
+  const rowsWithWord = new Map();
+  for (const c of compared) for (const w of new Set(c.words)) rowsWithWord.set(w, (rowsWithWord.get(w) ?? 0) + 1);
+  const boilerplate = (w) => compared.length >= BOILERPLATE_MIN_ROWS && rowsWithWord.get(w) > compared.length * BOILERPLATE_SHARE;
+  const waived = nearDuplicateWaivers(srsDir, srs.areaFiles);
+  const sets = compared.map((c) => ({ r: c.r, words: new Set(c.words.filter((w) => !boilerplate(w))) })).filter((c) => c.words.size >= NEAR_DUP_MIN_WORDS);
+  for (let j = 1; j < sets.length; j++) {
+    const b = sets[j];
+    const matches = [];
+    for (let i = 0; i < j; i++) {
+      const a = sets[i];
+      if (a.r.file === b.r.file || waived.has(pairKey(a.r.id, b.r.id))) continue;
+      if (Math.min(a.words.size, b.words.size) / Math.max(a.words.size, b.words.size) < NEAR_DUP_JACCARD) continue;
+      let shared = 0;
+      for (const w of a.words) if (b.words.has(w)) shared++;
+      const jaccard = shared / (a.words.size + b.words.size - shared);
+      if (jaccard >= NEAR_DUP_JACCARD) matches.push({ a: a.r, jaccard });
+    }
+    if (!matches.length) continue;
+    matches.sort((x, y) => y.jaccard - x.jaccard);
+    const { a, jaccard } = matches[0];
+    const others = matches.slice(1).map((m) => m.a.id);
+    const also = others.length ? ` (also like ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''})` : '';
+    add('near-duplicate', b.r.file, b.r.line, `shares ${Math.round(jaccard * 100)}% of its words with ${a.id} at ${a.file}:${a.line}${also}; if they state one rule, keep it in one row and make the other cite that row's ID instead of restating it; if they are different rules, add the line "${b.r.id}: distinct from ${a.id}: <why>" under either table`, b.r.id);
   }
 
   if (!srs.readme) {

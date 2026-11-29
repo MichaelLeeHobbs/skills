@@ -55,7 +55,74 @@ const cases = {
   'split-area-problems': ['area-index', 'area-index'],
   'moved-row-copy': ['duplicate-text'],
   'area-size': ['area-size'],
+  'restated-rule': ['near-duplicate'],
+  'cite-target': ['cite-target', 'cite-target', 'cite-target', 'cite-target'],
 };
+
+test('near-duplicate: a restated rule across files is flagged; same-file, waived and short rows are not', () => {
+  const { json } = rules('restated-rule');
+  assert.deepEqual(
+    json.findings.map((f) => `${f.id} ${f.file}:${f.line}`),
+    ['UPL-CNF-01 uploads.md:7'],
+  );
+  assert.match(json.findings[0].message, /67% of its words with MED-UPL-01 at media\.md:7/);
+  assert.match(json.findings[0].message, /"UPL-CNF-01: distinct from MED-UPL-01: <why>"/);
+});
+
+test('near-duplicate: a rule in four places is one finding per later copy, naming every earlier one', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('restated-rule'), dir, { recursive: true });
+    const readme = join(dir, 'README.md');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('| Connector API |', '| X | [x.md](x.md) | x |\n| Y | [y.md](y.md) | y |\n| Connector API |'));
+    const area = (id, mb) =>
+      `# ${id}\n\n| ID | Requirement | Pri | Verify | Status |\n|---|---|---|---|---|\n| ${id} | The system shall ask the uploader to confirm before sending a file larger than ${mb} MB. | P1 | Test | Proposed |\n`;
+    writeFileSync(join(dir, 'x.md'), area('XXX-UPL-01', 75));
+    writeFileSync(join(dir, 'y.md'), area('YYY-UPL-01', 25));
+    const found = JSON.parse(run(dir, '--json').out).findings;
+    assert.deepEqual(found.map((f) => f.id), ['UPL-CNF-01', 'XXX-UPL-01', 'YYY-UPL-01']);
+    assert.match(found[2].message, /with (UPL-CNF-01|XXX-UPL-01) .*\(also like [A-Z-0-9]+, [A-Z-0-9]+\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('one rule, one home: the restated copy rejected and cited by ID instead is clean', () => {
+  const r = rules('rule-cited');
+  assert.equal(r.code, 0, JSON.stringify(r.json.findings));
+});
+
+test('cite-target names each stale or missing citation and skips self, backticked and Rejected-row IDs', () => {
+  const { json } = rules('cite-target');
+  assert.deepEqual(json.findings.map((f) => `${f.id} ${f.message.split(',')[0]}`), [
+    'AUTH-TOK-02 cites AUTH-USR-02',
+    'AUTH-TOK-03 cites AUTH-RATE-01',
+    'AUTH-TOK-04 is Accepted but cites AUTH-USR-04',
+    'AUTH-TOK-05 cites AUTH-TOK-06',
+  ]);
+});
+
+test('near-duplicate ignores words that a quarter of the rows share, so a house template is not a match', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('clean'), dir, { recursive: true });
+    const table = (rows) => ['| ID | Requirement | Pri | Verify | Status |', '|---|---|---|---|---|', ...rows, ''].join('\n');
+    const row = (id, text) => `| ${id} | ${text} | P3 | Test | Proposed |`;
+    const readme = join(dir, 'README.md');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('| Connector API |', '| Banner | [banner.md](banner.md) | x |\n| Chart | [chart.md](chart.md) | x |\n| Connector API |'));
+    writeFileSync(join(dir, 'banner.md'), `# Banner\n\n${table([row('BAN-GEN-01', 'The system shall show the patient date of birth on the patient banner.')])}`);
+    writeFileSync(join(dir, 'chart.md'), `# Chart\n\n${table([row('CHT-GEN-01', 'The system shall show the patient date of death on the patient banner.')])}`);
+    assert.deepEqual(JSON.parse(run(dir, '--json').out).findings.map((f) => f.rule), ['near-duplicate'], 'in a small SRS the pair matches');
+    const filler = Array.from({ length: 20 }, (_, i) =>
+      row(`CHT-GEN-${String(i + 2).padStart(2, '0')}`, `The system shall show the patient field ${i} item${i} on the patient banner.`),
+    );
+    writeFileSync(join(dir, 'chart.md'), `# Chart\n\n${table([row('CHT-GEN-01', 'The system shall show the patient date of death on the patient banner.'), ...filler])}`);
+    const r = run(dir, '--json');
+    assert.equal(r.code, 0, r.out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('area-size counts lines as wc -l does, so a file at exactly the limit passes', () => {
   assert.equal(run(fixture('clean'), '--max-lines', '25').code, 0, 'clean/auth.md is 25 lines');

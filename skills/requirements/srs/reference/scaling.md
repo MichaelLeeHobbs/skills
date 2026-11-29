@@ -65,6 +65,9 @@ is left behind: no copy, no pointer row, no `Superseded by`. Git history records
 - Two rows that genuinely require the same thing in different contexts ("shall record an audit
   event" under both Strikes and DMCA) are reworded to name their context, which also makes each one
   testable on its own.
+- A copy that was edited after it was made is still a copy. `srs-lint` reports `near-duplicate` for
+  similar rows in different files, and [one rule, one home](one-rule-one-home.md) says how to keep one
+  and cite it from the others.
 - The prefix records where a row was born, not where it lives. `MOD-GEN-03` inside `dmca.md` is
   correct. Say so in its source note (`moved from the general sub-area when the area was split`).
 - `Superseded by` stays for what it means: the requirement changed. A move is not a change.
@@ -106,7 +109,8 @@ changes ID, so accept rows on the main line, not on long-lived branches.
 ## Moving an existing SRS to these rules
 
 1. Run `srs-lint` on the current SRS. Each `area-size` finding is a file to split; `duplicate-text`
-   findings are copies left by earlier moves.
+   findings are copies left by earlier moves. `near-duplicate` findings are rules restated across
+   areas; fix them as [one rule, one home](one-rule-one-home.md) says, after the copies below.
 2. For each copy pair, keep the row with the older ID (the one tests, trace and decisions cite) and ask
    the developer to reject the other as a duplicate, logged in the change log like any decision. Never
    delete a row: its ID would vanish, could be handed out again, and any test or trace line citing it

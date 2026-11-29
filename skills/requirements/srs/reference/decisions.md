@@ -43,6 +43,13 @@ will not reach the SRS automatically. When that line is present, do not propose 
 
 Never write "SRS: update when built" in a plan. That is the gap this page exists to close.
 
+## Naming a new record
+
+Write each decision as its own file in the decisions folder, named `YYYY-MM-DD-<slug>.md`
+(`2026-11-28-hex-escape-switch.md`). Do not pick the next counter number: two sessions working at once
+both pick it. [Large SRSs](scaling.md) explains why a date and slug cannot collide silently. A repo whose
+existing records use counters keeps them; only new records use the date form.
+
 ## What counts as a decision's ID
 
 `srs-lint --decisions <dir>` reads every `.md` file in that folder and its subfolders, except
@@ -55,7 +62,9 @@ record that:
 - has a status of Proposed, Draft, Rejected, Superseded, Deprecated or Withdrawn, written as a
   `Status: <word>` line or as the first word under a `## Status` heading.
 
-Every other record that no SRS file cites is a `decision-uncited` finding. A folder with no records at
+Every other record that no SRS file cites is a `decision-uncited` finding. Two records with the same
+ID, or two counter-named records with the same number (`0042-a.md`, `0042-b.md`), are a
+`decision-id-collision` finding, whatever their status. A folder with no records at
 all is a `decisions-empty` finding, because pointing the check at the wrong folder would otherwise pass.
 The decisions folder and the SRS folder must not contain each other. The summary line says how many
 records were checked; zero checked records is worth a second look.

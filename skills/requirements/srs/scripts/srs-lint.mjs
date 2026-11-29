@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 
-const USAGE = `Usage: node srs-lint.mjs <srs-dir> [--decisions <dir> [--decisions-since <name>]] [--json]
+const DEFAULT_MAX_ROWS = 60;
+const DEFAULT_MAX_LINES = 300;
+
+const USAGE = `Usage: node srs-lint.mjs <srs-dir> [--decisions <dir> [--decisions-since <name>]]
+                     [--max-rows <n>] [--max-lines <n>] [--json]
 
 Checks the format of a Software Requirements Specification folder (usually docs/srs).
---decisions also flags decision records in <dir> that no SRS file cites.
+--decisions also flags decision records in <dir> that no SRS file cites, and records that share an ID.
 --decisions-since skips records whose file name sorts before <name> (records older than the SRS).
+--max-rows and --max-lines set the size past which a file must be split (default ${DEFAULT_MAX_ROWS} rows, ${DEFAULT_MAX_LINES} lines).
 Exit 0 clean, 1 findings, 2 usage error or the script could not run.`;
 
 // ---- SRS parsing. srs-verify/scripts/srs-coverage.mjs carries its own copy of this block because each
@@ -160,12 +165,31 @@ function loadSrs(srsDir) {
 
 // ---- end of the SRS parsing block.
 
-function lint(srsDir) {
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const namesPath = (body, path) => new RegExp(`(^|[^\\w./-])(\\./)?${escapeRe(path)}($|[^\\w.-])`, 'im').test(body);
+const isReadme = (f) => posix.basename(f).toLowerCase() === 'readme.md';
+const normalText = (t) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+
+function lint(srsDir, limits) {
   const srs = loadSrs(srsDir);
   const findings = [];
   const add = (rule, file, line, message, id) => findings.push({ rule, file, line, message, ...(id ? { id } : {}) });
 
   for (const u of srs.unreadable) add('unreadable', u, 0, 'cannot be read (a broken link or a permissions problem), so it was not checked');
+
+  const rowsIn = new Map();
+  for (const r of srs.requirements) rowsIn.set(r.file, (rowsIn.get(r.file) ?? 0) + 1);
+  for (const f of srs.areaFiles) {
+    const rows = rowsIn.get(f) ?? 0;
+    const lines = readFileSync(join(srsDir, f), 'utf8').split(/\r?\n/).length;
+    const over = [
+      rows > limits.maxRows ? `${rows} requirement rows (limit ${limits.maxRows})` : null,
+      lines > limits.maxLines ? `${lines} lines (limit ${limits.maxLines})` : null,
+    ].filter(Boolean);
+    if (over.length) {
+      add('area-size', f, 0, `${over.join(' and ')}: split it into one file per sub-area under a folder, moving whole sub-areas so every ID keeps its prefix`);
+    }
+  }
 
   if (srs.requirements.length === 0) {
     add('no-requirements', '.', 0, 'no requirement tables found (a table whose header starts | ID | Requirement |)');
@@ -214,6 +238,18 @@ function lint(srsDir) {
     }
   }
 
+  // Interface rows legitimately repeat shapes (two fields "shall be a string"), so only area rows count.
+  const byText = new Map();
+  for (const r of srs.requirements) {
+    if (!r.text || r.file.startsWith('interfaces/') || ['Superseded', 'Rejected'].includes(r.status)) continue;
+    const key = normalText(r.text);
+    const first = byText.get(key);
+    if (!first) byText.set(key, r);
+    else {
+      add('duplicate-text', r.file, r.line, `same requirement text as ${first.id} at ${first.file}:${first.line}; keep one row (a moved row keeps its original ID and leaves no copy behind)`, r.id);
+    }
+  }
+
   if (!srs.readme) {
     add('readme', 'README.md', 0, 'README.md is missing; it carries the purpose, scope, conventions, area index and change log');
   } else {
@@ -232,15 +268,35 @@ function lint(srsDir) {
     const areas = find('areas');
     if (areas) {
       const body = areas.body.map((b) => b.text).join('\n');
+      const folderReadme = (dir) => (dir === '.' ? null : srs.areaFiles.find((f) => isReadme(f) && posix.dirname(f) === dir) ?? null);
+      // A split area is a folder whose README.md indexes its files; the README above it names the folder.
       for (const a of srs.areaFiles) {
-        const named = new RegExp(`(^|[^\\w./-])(\\./)?${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w.-])`, 'm');
-        if (!named.test(body)) add('area-index', file, areas.line, `area file ${a} is not listed in the Areas section`);
+        const owner = folderReadme(isReadme(a) ? posix.dirname(posix.dirname(a)) : posix.dirname(a));
+        if (!owner) {
+          const folder = isReadme(a) ? `${posix.dirname(a)}/` : null;
+          if (!namesPath(body, a) && !(folder && namesPath(body, folder))) add('area-index', file, areas.line, `area file ${a} is not listed in the Areas section`);
+          continue;
+        }
+        const base = posix.dirname(owner);
+        const local = posix.relative(base, a);
+        const localFolder = isReadme(a) ? `${posix.dirname(local)}/` : null;
+        const ownerText = readFileSync(join(srsDir, owner), 'utf8');
+        if (!namesPath(ownerText, local) && !(localFolder && namesPath(ownerText, localFolder))) {
+          add('area-index', owner, 0, `${local} is not listed in this folder's index`);
+        }
       }
       for (const b of areas.body) {
         for (const m of b.text.matchAll(/\]\(([^)#\s]+\.md)\)/g)) {
           const target = m[1].replace(/^\.\//, '');
           if (!existsSync(join(srsDir, target))) add('area-index', file, b.line, `Areas section links ${target}, which does not exist`);
         }
+      }
+      for (const owner of srs.areaFiles.filter(isReadme)) {
+        readFileSync(join(srsDir, owner), 'utf8').split(/\r?\n/).forEach((l, i) => {
+          for (const m of l.matchAll(/\]\(([^)#\s]+\.md)\)/g)) {
+            if (!existsSync(join(srsDir, posix.dirname(owner), m[1]))) add('area-index', owner, i + 1, `links ${m[1]}, which does not exist`);
+          }
+        });
       }
     }
 
@@ -350,13 +406,31 @@ function lintDecisions(srsDir, decisionsDir, since, findings) {
     });
   }
   let checked = 0;
+  const byId = new Map();
+  const bySeq = new Map();
+  const claim = (map, key, f, what) => {
+    const first = map.get(key);
+    if (!first) return map.set(key, f);
+    findings.push({
+      rule: 'decision-id-collision',
+      file: rel(f),
+      line: 1,
+      message: `${what} is also used by ${rel(first)}; give one of them a new ID and update the SRS rows that cite it (date-and-slug names such as 2026-11-28-dmca-counter-notice.md cannot collide silently)`,
+      decision: key,
+    });
+  };
   for (const f of records) {
-    if (since !== null && basename(f).replace(/\.md$/i, '').toLowerCase() < since.toLowerCase()) continue;
+    const stem = basename(f).replace(/\.md$/i, '');
+    if (since !== null && stem.toLowerCase() < since.toLowerCase()) continue;
     const d = readDecision(readFileSync(f, 'utf8'));
+    const id = d.id ?? stem;
+    claim(byId, id, f, `decision ID ${id}`);
+    // A bare counter (0042-slug) is what parallel branches both take; a date (2026-11-28-slug) is not one.
+    const seq = /^(\d{1,6})-(?!\d)/.exec(stem);
+    if (seq && d.id === null) claim(bySeq, String(Number(seq[1])), f, `decision number ${seq[1]}`);
     if (d.optOut || d.inactive) continue;
     checked++;
-    const id = d.id ?? basename(f).replace(/\.md$/i, '');
-    const cited = new RegExp(`(^|[^\\w-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w-])`).test(srsText);
+    const cited = new RegExp(`(^|[^\\w-])${escapeRe(id)}($|[^\\w-])`).test(srsText);
     if (!cited) {
       findings.push({
         rule: 'decision-uncited',
@@ -392,6 +466,16 @@ function main(argv) {
     console.error(USAGE);
     return 2;
   }
+  const limits = {};
+  for (const [flag, key, fallback] of [['--max-rows', 'maxRows', DEFAULT_MAX_ROWS], ['--max-lines', 'maxLines', DEFAULT_MAX_LINES]]) {
+    const v = takeValue(flag);
+    if (v !== null && !/^[1-9]\d*$/.test(v)) {
+      console.error(`${flag} needs a positive whole number.`);
+      console.error(USAGE);
+      return 2;
+    }
+    limits[key] = v === null ? fallback : Number(v);
+  }
   const unknown = rest.filter((a) => a.startsWith('-'));
   if (unknown.length || rest.length !== 1) {
     console.error(unknown.length ? `Unknown option: ${unknown.join(' ')}` : 'Expected exactly one <srs-dir>.');
@@ -406,7 +490,11 @@ function main(argv) {
   }
   const decisionsDir = decisionsArg === null ? null : resolve(decisionsArg);
   if (decisionsDir !== null && !isDir(decisionsDir)) {
-    console.error(`Not a directory: ${decisionsArg}`);
+    console.error(
+      existsSync(decisionsDir)
+        ? `${decisionsArg} is a file; --decisions takes a folder holding one record per decision. Split the log into one file per decision first.`
+        : `Not a directory: ${decisionsArg}`,
+    );
     return 2;
   }
   const inside = (a, b) => {
@@ -417,7 +505,7 @@ function main(argv) {
     console.error('The decisions folder and the SRS folder must not contain each other.');
     return 2;
   }
-  const { srs, findings } = lint(dir);
+  const { srs, findings } = lint(dir, limits);
   const decisions = decisionsDir === null ? undefined : lintDecisions(dir, decisionsDir, since, findings);
   const decisionsNote = decisions === undefined ? '' : `; ${decisions} decision record(s) checked`;
   if (json) {

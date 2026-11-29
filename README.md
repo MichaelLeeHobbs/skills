@@ -111,7 +111,7 @@ ship Node scripts (built-ins only, tested with `node --test`).
 
 | Skill | What it does |
 |---|---|
-| `srs` | Write and maintain `docs/srs/`: bootstrap it from an existing repo a few areas at a time, add or change requirements from a conversation or ticket, log requirements discovered during a build as Proposed, apply the developer's accept decisions with a dated change log, and draft interface specs. `srs-lint` checks the format. |
+| `srs` | Write and maintain `docs/srs/`: bootstrap it from an existing repo a few areas at a time, add or change requirements from a conversation or ticket, log requirements discovered during a build as Proposed, apply the developer's accept decisions with a dated change log, draft interface specs, and split large areas into one file per sub-area without changing IDs. `srs-lint` checks the format, file size, copies left by moves, and decision-ID collisions. |
 | `srs-debate` | Challenge the SRS with panels (a contractor hunting ambiguity, the customer, a tester, a domain guardian, a scope guardian) and return numbered findings per requirement ID with proposed rewrites and decisions with defaults. Read-only until the developer approves. |
 | `srs-verify` | Prove or disprove requirements from the requirement side: assume Not met, find the evidence its Verify method demands, and write verdicts to `trace.md`. `srs-coverage` maps IDs to test names first and rewrites the README summary. Never edits requirement text. |
 

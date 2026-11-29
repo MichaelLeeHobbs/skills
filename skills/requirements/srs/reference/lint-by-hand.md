@@ -17,33 +17,41 @@ A requirement table is one whose header has both an ID and a Requirement column,
 7. Every `Superseded by <ID>` names an ID that exists, is not the row's own, and is Accepted or itself
    Superseded.
 8. Every Proposed or Accepted row outside `interfaces/` uses shall, should or may.
+9. No file holds more than 60 requirement rows or 300 lines (or the limits the README records).
+10. No two rows outside `interfaces/` that are not Superseded or Rejected have the same requirement text,
+    ignoring case, spacing and a final period. A moved row keeps its ID; a copy left behind fails.
 
 ## README.md
 
-9. It exists and has these `##` sections: Purpose, Scope, Out of scope, User classes, Conventions,
+11. It exists and has these `##` sections: Purpose, Scope, Out of scope, User classes, Conventions,
    Areas, Completeness summary, Change log.
-10. It holds exactly one `<!-- srs-summary:start -->` followed by one `<!-- srs-summary:end -->`.
-11. The Areas section names every area and interface file, and every `.md` link in it exists.
-12. Every Accepted ID appears, spelled out after the word Accepted, in a Change log item that carries a
+12. It holds exactly one `<!-- srs-summary:start -->` followed by one `<!-- srs-summary:end -->`.
+13. The Areas section names every area and interface file, and every `.md` link in it exists. A file in
+    a folder that has its own `README.md` is listed in that README instead, and the Areas section
+    names the folder (`moderation/` or `moderation/README.md`). Every `.md` link in a folder README
+    exists.
+14. Every Accepted ID appears, spelled out after the word Accepted, in a Change log item that carries a
     `YYYY-MM-DD` date. An item may wrap onto indented continuation lines.
 
 ## trace.md, when it exists
 
 A trace table is one whose header has an ID column.
 
-13. If trace.md names any requirement ID, it holds a trace table, and that table has Verdict and
+15. If trace.md names any requirement ID, it holds a trace table, and that table has Verdict and
     Evidence columns.
-14. Every ID is a requirement in this SRS, its Status is Accepted, and it appears once.
-15. Every verdict is Met, Partial, Not met, Regressed or Cannot verify.
-16. Met, Partial and Regressed rows name evidence. Cannot verify rows say why, in Notes or Evidence.
+16. Every ID is a requirement in this SRS, its Status is Accepted, and it appears once.
+17. Every verdict is Met, Partial, Not met, Regressed or Cannot verify.
+18. Met, Partial and Regressed rows name evidence. Cannot verify rows say why, in Notes or Evidence.
 
 ## At least one requirement
 
-17. The SRS holds at least one requirement row. An SRS with none fails.
+19. The SRS holds at least one requirement row. An SRS with none fails.
 
 ## Decision records, when the repo keeps them in a folder
 
-18. Every record in the folder, except README.md, index.md, templates, records that say `SRS: none`, and
+20. Every record in the folder, except README.md, index.md, templates, records that say `SRS: none`, and
     records whose status is Proposed, Draft, Rejected, Superseded, Deprecated or Withdrawn, has its ID
     (its `ID:` line, or else its file name without `.md`) somewhere in the SRS. Records older than the
     README's "checked from" file name are skipped. A folder with no records fails.
+21. No two records (from the "checked from" file on) share an ID, and no two records named with a bare
+    counter (`0042-<slug>.md`) share a number. Date-named records (`2026-11-28-<slug>.md`) are not counters.

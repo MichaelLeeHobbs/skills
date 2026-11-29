@@ -5,7 +5,7 @@ description: >-
   contract agents build toward. Use for "start an SRS", "bootstrap requirements from this repo", "add a
   requirement", "this ticket changes AUTH-USR-03", "log a requirement we found while building", "accept
   AUTH-USR-03 and 04, reject 05", "draft an interface spec", "this area file is too big, split it",
-  "move these rows to another area". Ships srs-lint, a Node script that checks
+  "move these rows to another area", "this rule is written in three areas". Ships srs-lint, a Node script that checks
   the format. NOT for challenging the document (srs-debate) or proving the code meets it (srs-verify).
 ---
 
@@ -39,6 +39,9 @@ add it only on the developer's yes. Skip this when the README records that they 
   it anywhere in the SRS, counting Superseded and Rejected rows and rows that moved to another file.
 - **A move keeps its ID.** A row moved to another file or sub-area keeps its ID, text and status, and
   leaves nothing behind: no copy, no pointer row, no `Superseded by`. Superseding means the text changed.
+- **One rule, one home.** Each rule lives in one row. Another area that depends on it cites that row's
+  ID in its Requirement text and never restates it. A restated rule is fixed by citing the home and
+  retiring the copies by rejection ([one rule, one home](reference/one-rule-one-home.md)).
 - **Keep files small.** At most 60 rows and 300 lines per area or interface file. Past that, split the area into a folder
   with one file per sub-area ([large SRSs](reference/scaling.md)).
 - **Never write `trace.md`.** Verdicts belong to verification, and whoever built the work never marks it Met.
@@ -71,9 +74,11 @@ For a decision the developer has already made (in a debate, on a ticket, in a re
 [decisions](reference/decisions.md): cite the decision in every row and ask for acceptance of the wording
 in the same step.
 
-1. Read the area files it touches and search every SRS file for the behaviour: duplicates, rows it
-   contradicts (a different number, a different rule) and Out of scope lines it collides with.
+1. Read the area files it touches and search every SRS file for the behaviour, by its numbers and key
+   nouns: duplicates, rows it contradicts (a different number, a different rule) and Out of scope lines
+   it collides with. If another area already holds the rule, cite its ID rather than writing it again.
 2. Draft the new or replacement rows as Proposed, with a source note naming the conversation or ticket.
+   When the rule being changed is restated elsewhere, fix every copy in the same change.
 3. Report: rows added (IDs), existing rows touched or superseded on acceptance (IDs), conflicts and
    Out of scope collisions, each with the decision it needs. Stop there until the developer decides.
 
@@ -121,7 +126,9 @@ by some SRS row. [Decisions](reference/decisions.md) says how it decides, and ho
 with older records.
 It also reports decision records that share an ID (`decision-id-collision`): two parallel sessions took
 the same one. Rename one record and its citations; [large SRSs](reference/scaling.md) shows names that
-cannot collide. If the README records other size limits, pass them as `--max-rows <n>` and
+cannot collide. `near-duplicate` (similar text in two areas) and `cite-target` (a citation of a
+missing, Rejected or out-of-date ID) mean a rule has more than one home: follow
+[one rule, one home](reference/one-rule-one-home.md). If the README records other size limits, pass them as `--max-rows <n>` and
 `--max-lines <n>`.
 Add `--json` for a machine-readable list. Exit 0 means clean. Exit 1 lists findings as
 `file:line: rule: message`: fix every one and run it again; never report the work done with findings

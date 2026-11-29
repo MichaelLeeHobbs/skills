@@ -21,6 +21,14 @@ A requirement table is one whose header has both an ID and a Requirement column,
    records). README.md and trace.md are exempt.
 10. No two rows outside `interfaces/` that are not Superseded or Rejected have the same requirement text,
     ignoring case, spacing and a final period. A moved row keeps its ID; a copy left behind fails.
+10a. No two such rows in different areas (a top-level file, or a top-level folder of sub-area files)
+    state the same rule in edited words: about 60% or more of their content words shared, counting rows
+    of 5 or more content words. A line `<ID>: distinct from <ID>: <why>` in either area file waives the
+    pair. [One rule, one home](one-rule-one-home.md) says which words count; by hand, compare rows that
+    share the same numbers and key nouns.
+10b. Every requirement ID written in the Requirement text of a Proposed, Accepted or Deferred row
+    (outside backticks, other than the row's own) exists and is not Rejected. A Proposed row does not
+    cite a Superseded row, and an Accepted row cites only Accepted or Superseded rows.
 
 ## README.md
 

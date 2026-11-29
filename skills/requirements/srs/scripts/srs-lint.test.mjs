@@ -55,7 +55,97 @@ const cases = {
   'split-area-problems': ['area-index', 'area-index'],
   'moved-row-copy': ['duplicate-text'],
   'area-size': ['area-size'],
+  'restated-rule': ['near-duplicate'],
+  'cite-target': ['cite-target', 'cite-target', 'cite-target', 'cite-target'],
 };
+
+test('near-duplicate: a restated rule across areas is flagged; same-area, waived, prose-negated and short rows are not', () => {
+  const { json } = rules('restated-rule');
+  assert.deepEqual(
+    json.findings.map((f) => `${f.id} ${f.file}:${f.line}`),
+    ['UPL-CNF-01 uploads.md:7'],
+  );
+  assert.match(json.findings[0].message, /67% of its words with MED-UPL-01 at media\.md:7/);
+  assert.match(json.findings[0].message, /"UPL-CNF-01: distinct from MED-UPL-01: <why>"/);
+});
+
+test('near-duplicate: a rule in four places is one finding per later copy, and its suggested waiver clears it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('restated-rule'), dir, { recursive: true });
+    const readme = join(dir, 'README.md');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('| Connector API |', '| X | [x.md](x.md) | x |\n| Y | [y.md](y.md) | y |\n| Connector API |'));
+    const area = (id, mb) =>
+      `# ${id}\n\n| ID | Requirement | Pri | Verify | Status |\n|---|---|---|---|---|\n| ${id} | The system shall ask the uploader to confirm before sending a file larger than ${mb} MB. | P1 | Test | Proposed |\n`;
+    writeFileSync(join(dir, 'x.md'), area('XXX-UPL-01', 75));
+    writeFileSync(join(dir, 'y.md'), area('YYY-UPL-01', 25));
+    const found = JSON.parse(run(dir, '--json').out).findings;
+    assert.deepEqual(found.map((f) => f.id), ['UPL-CNF-01', 'XXX-UPL-01', 'YYY-UPL-01']);
+    assert.match(found[2].message, /\(also like [A-Z0-9-]+, [A-Z0-9-]+\)/);
+    const suggested = /"(YYY-UPL-01: distinct from [^"]+): <why>"/.exec(found[2].message)[1];
+    assert.equal(suggested.split(',').length, 3, 'the suggested waiver names all three earlier copies');
+    writeFileSync(join(dir, 'y.md'), `${area('YYY-UPL-01', 25)}\n${suggested}: a test of the waiver.\n`);
+    assert.deepEqual(JSON.parse(run(dir, '--json').out).findings.map((f) => f.id), ['UPL-CNF-01', 'XXX-UPL-01']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('one rule, one home: the restated copy rejected and cited by ID instead is clean', () => {
+  const r = rules('rule-cited');
+  assert.equal(r.code, 0, JSON.stringify(r.json.findings));
+});
+
+test('cite-target names each stale or missing citation; an Accepted row citing a superseded rule follows the chain', () => {
+  const { json } = rules('cite-target');
+  assert.deepEqual(json.findings.map((f) => `${f.id} ${f.message.split(',')[0]}`), [
+    'AUTH-TOK-02 cites AUTH-USR-02',
+    'AUTH-TOK-03 cites AUTH-RATE-01',
+    'AUTH-TOK-04 is Accepted but cites AUTH-USR-04',
+    'AUTH-TOK-05 cites AUTH-TOK-06',
+  ]);
+});
+
+function withAreas(files, fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('clean'), dir, { recursive: true });
+    const readme = join(dir, 'README.md');
+    const listed = Object.keys(files).map((f) => `| ${f} | ${f} | x |\n`).join('');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('| Connector API |', `${listed}| Connector API |`));
+    for (const [f, rows] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true });
+      const table = rows.map(([id, text]) => `| ${id} | ${text} | P3 | Test | Proposed |`);
+      writeFileSync(join(dir, f), ['# Area', '', '| ID | Requirement | Pri | Verify | Status |', '|---|---|---|---|---|', ...table, ''].join('\n'));
+    }
+    return fn(() => JSON.parse(run(dir, '--json').out).findings);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('near-duplicate ignores words that a quarter of the rows share, so a house template does not lift a pair over 60%', () => {
+  const a = ['BAN-GEN-01', 'The system shall show the patient banner field with insurance plan expiry warning badge.'];
+  const b = ['CHT-GEN-01', 'The system shall show the patient banner field with insurance plan expiry renewal link.'];
+  withAreas({ 'banner.md': [a], 'chart.md': [b] }, (findings) => {
+    assert.match(findings().map((f) => f.message).join(), /64% of its words/, 'in a small SRS the template words count');
+  });
+  const filler = Array.from({ length: 20 }, (_, i) => [`CHT-GEN-${String(i + 2).padStart(2, '0')}`, `The system shall show the patient banner field item${i}.`]);
+  withAreas({ 'banner.md': [a], 'chart.md': [b, ...filler] }, (findings) => {
+    assert.deepEqual(findings(), [], 'with the template dropped the pair shares 3 of 7 words');
+  });
+});
+
+test('near-duplicate does not compare sub-area files of one split area', () => {
+  const a = ['MOD-DMCA-01', 'The system shall record an audit event naming the moderator and the takedown reason.'];
+  const b = ['MOD-STR-01', 'The system shall record an audit event naming the moderator and the strike reason.'];
+  withAreas({ 'moderation/dmca.md': [a], 'moderation/strikes.md': [b] }, (findings) => {
+    assert.deepEqual(findings().filter((f) => f.rule === 'near-duplicate'), []);
+  });
+  withAreas({ 'dmca.md': [a], 'strikes.md': [b] }, (findings) => {
+    assert.deepEqual(findings().map((f) => f.rule), ['near-duplicate'], 'the same rows in two areas match');
+  });
+});
 
 test('area-size counts lines as wc -l does, so a file at exactly the limit passes', () => {
   assert.equal(run(fixture('clean'), '--max-lines', '25').code, 0, 'clean/auth.md is 25 lines');

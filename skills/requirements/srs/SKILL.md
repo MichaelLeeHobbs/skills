@@ -4,7 +4,8 @@ description: >-
   Write and maintain a Software Requirements Specification (SRS) in the repo's docs/srs folder, the
   contract agents build toward. Use for "start an SRS", "bootstrap requirements from this repo", "add a
   requirement", "this ticket changes AUTH-USR-03", "log a requirement we found while building", "accept
-  AUTH-USR-03 and 04, reject 05", "draft an interface spec". Ships srs-lint, a Node script that checks
+  AUTH-USR-03 and 04, reject 05", "draft an interface spec", "this area file is too big, split it",
+  "move these rows to another area". Ships srs-lint, a Node script that checks
   the format. NOT for challenging the document (srs-debate) or proving the code meets it (srs-verify).
 ---
 
@@ -34,8 +35,12 @@ add it only on the developer's yes. Skip this when the README records that they 
   in their own words. You apply their decision and quote their words in the change log.
 - **Accepted text is frozen.** A change gets a new ID as a Proposed row. When the developer accepts it,
   the old row's Status becomes `Superseded by <new ID>`. A Proposed row may be revised in place.
-- **IDs are never reused.** The next number in a sub-area is one more than the highest ever used there,
-  counting Superseded and Rejected rows.
+- **IDs are never reused.** The next number for a prefix is one more than the highest ever used with
+  it anywhere in the SRS, counting Superseded and Rejected rows and rows that moved to another file.
+- **A move keeps its ID.** A row moved to another file or sub-area keeps its ID, text and status, and
+  leaves nothing behind: no copy, no pointer row, no `Superseded by`. Superseding means the text changed.
+- **Keep files small.** At most 60 rows and 300 lines per area or interface file. Past that, split the area into a folder
+  with one file per sub-area ([large SRSs](reference/scaling.md)).
 - **Never write `trace.md`.** Verdicts belong to verification, and whoever built the work never marks it Met.
 - **Write requirements, not designs.** One behaviour per row, `shall` / `should` / `may`, verifiable,
   saying what and not how: no library, table, framework or file name. Interface specs are the exception.
@@ -50,8 +55,10 @@ add it only on the developer's yes. Skip this when the README records that they 
 1. Inventory what the repo already says it does, following [bootstrap](reference/bootstrap.md): docs,
    capability lists, roadmaps and decision records, tests, routes, schemas, CLI commands, config.
 2. Propose the area list and sub-areas (area code, file name, one line each) and the Out of scope lines,
-   drawn from "won't", "not planned" and "non-goal" statements. Ask the developer to confirm the areas
-   before you draft rows.
+   drawn from "won't", "not planned" and "non-goal" statements. An area you expect to pass 60 rows
+   starts as a folder with one file per sub-area. If the repo has no decision records folder, propose
+   `docs/decisions/` with one file per decision named `YYYY-MM-DD-<slug>.md`
+   ([large SRSs](reference/scaling.md) says why). Ask the developer to confirm before you draft rows.
 3. Draft Proposed rows for 3 to 5 areas. Every row gets a source note under its table naming where it
    came from (`AUTH-USR-04: source: docs/user/capabilities.md "Lockout"; tests/auth.spec.js:40`). A
    test proves something exists, not that it is required: say so when a test is the only source.
@@ -92,6 +99,14 @@ Draft or revise `docs/srs/interfaces/<name>.md` following [interface specs](refe
 its own IDs, its own semver, and the exact shape as the requirement. A breaking change bumps the major
 version and supersedes the rows it changes.
 
+## Mode 6: split a file or move rows
+
+When `srs-lint` reports `area-size`, or a sub-area belongs in another file, follow
+[large SRSs](reference/scaling.md): move whole sub-areas into `<area>/<sub-area>.md`, index them in
+`<area>/README.md`, and name the folder in the top README's Areas. IDs do not change. Make the move its
+own change so the review shows only moved rows. An existing SRS on the old layout follows its migration
+steps.
+
 ## Check
 
 Run the format check from this skill's folder against the SRS:
@@ -104,6 +119,10 @@ If the repo keeps decision records in a folder, add `--decisions <that folder>` 
 `--decisions-since <file name>` if the README names one): every record that sets behaviour must be cited
 by some SRS row. [Decisions](reference/decisions.md) says how it decides, and how to turn it on in a repo
 with older records.
+It also reports decision records that share an ID (`decision-id-collision`): two parallel sessions took
+the same one. Rename one record and its citations; [large SRSs](reference/scaling.md) shows names that
+cannot collide. If the README records other size limits, pass them as `--max-rows <n>` and
+`--max-lines <n>`.
 Add `--json` for a machine-readable list. Exit 0 means clean. Exit 1 lists findings as
 `file:line: rule: message`: fix every one and run it again; never report the work done with findings
 open. Exit 2 means a wrong path or option, or the script could not run; it prints why.

@@ -28,6 +28,8 @@ disagreement is itself a question for the developer.
   recognise ("Sign-in", "Channel deployment"), and a sub-area is a coherent slice of it.
 - Area codes are short capitals (`AUTH`, `CHAN`). Sub-area codes too (`USR`, `SES`). Write both into the
   area file's headings so readers can decode IDs.
+- Size each area as you list it. One that will pass 60 rows (a policy-heavy area such as moderation
+  often does) starts as a folder with one file per sub-area; see [large SRSs](scaling.md).
 - Turn each claim into one row of the form "The system shall ...". Split compound claims: "creates and
   emails a report" is two rows.
 - Strip the how. "Stores sessions in Redis" becomes "shall keep a user signed in across server restarts"
@@ -38,6 +40,14 @@ disagreement is itself a question for the developer.
 - Pick Pri from the evidence: a documented, shipped capability is usually P1 or P2; a roadmap item is
   P2 or P3. Say which you assumed when it is not obvious.
 - Write a source note for every row, under its table.
+
+## Decision records
+
+If the repo has no folder of decision records, propose one before the first decision lands:
+`docs/decisions/`, one file per decision, named `YYYY-MM-DD-<slug>.md`. Starting with a single log
+file means splitting it later, under pressure, once parallel review sessions are already colliding in it.
+If the repo keeps one log already, propose moving it to a folder now ([large SRSs](scaling.md) has the
+steps). Record the folder in the README's Decisions convention.
 
 ## Presenting a batch
 

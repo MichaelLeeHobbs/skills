@@ -30,7 +30,9 @@ These rules govern every file in this folder. Skills and agents that read or wri
 
 **Files.** `README.md` (this file), one `<area>.md` per area with nested headings for sub-areas,
 `interfaces/<name>.md` for contracts other code builds against (each with its own semver in its header),
-and `trace.md`, which only the verifier writes.
+and `trace.md`, which only the verifier writes. An area or interface file holds at most 60 requirement rows and 300 lines.
+A larger area is a folder, `<area>/README.md` (its purpose, code and a table of its files) plus one
+`<area>/<sub-area>.md` per sub-area. A row that moves keeps its ID and leaves no copy behind.
 
 **Requirement rows.** Every requirement is one row of a table with exactly these columns:
 
@@ -38,7 +40,8 @@ and `trace.md`, which only the verifier writes.
 |---|---|---|---|---|
 
 - **ID** `AREA-SUB-NN`: capitals, then a sub-area, then two or more digits. Never reused. A changed
-  requirement gets a new ID; the old row's Status becomes `Superseded by <new ID>`.
+  requirement gets a new ID; the old row's Status becomes `Superseded by <new ID>`. A moved row keeps
+  its ID, so the prefix names the sub-area where the row was born.
 - **Pri** `P1` required for the end state, `P2` expected, `P3` nice to have.
 - **Verify** how proof is obtained (ISO/IEC/IEEE 29148): `Test` (an automated test asserts it),
   `Demonstration` (steps run and observed), `Inspection` (a file and line show it), `Analysis`
@@ -57,8 +60,9 @@ source in a note under the table: `AUTH-USR-07: source: discovered while buildin
 
 **Decisions.** A decision that sets how the product behaves changes this SRS in the same change that
 records the decision, even when the build comes later. Each row it adds or revises cites the decision's
-ID in its source note or change-log line. Decision records live in `<decisions folder, or "none">`,
-checked from `<first file name the SRS answers for, or "the first">`.
+ID in its source note or change-log line. Decision records live in `<decisions folder, for example
+docs/decisions/, or "none">`, one file per decision named `YYYY-MM-DD-<slug>.md`, checked from
+`<first file name the SRS answers for, or "the first">`.
 
 **Tests.** A test that proves a requirement carries its ID in its name, for example
 `AUTH-USR-03: locks the account after 5 failed logins`. Where a language forbids hyphens in names, use

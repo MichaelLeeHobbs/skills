@@ -52,7 +52,120 @@ const cases = {
   'supersede-proposed': ['supersede-target'],
   'change-log-shapes': ['change-log'],
   'fence-and-column-order': ['bad-pri', 'bad-verify'],
+  'split-area-problems': ['area-index', 'area-index'],
+  'moved-row-copy': ['duplicate-text'],
+  'area-size': ['area-size'],
 };
+
+test('area-size counts lines as wc -l does, so a file at exactly the limit passes', () => {
+  assert.equal(run(fixture('clean'), '--max-lines', '25').code, 0, 'clean/auth.md is 25 lines');
+  assert.equal(run(fixture('clean'), '--max-lines', '24').code, 1);
+});
+
+test('area-size on an interface spec says to split the contract, not into sub-areas', () => {
+  const json = JSON.parse(run(fixture('clean'), '--max-lines', '5', '--json').out);
+  const iface = json.findings.find((f) => f.file === 'interfaces/connector.md');
+  assert.ok(iface, JSON.stringify(json.findings));
+  assert.match(iface.message, /smaller interface specs/);
+});
+
+test('a prose README in a folder does not unlist files the top Areas section names', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('clean'), dir, { recursive: true });
+    writeFileSync(join(dir, 'interfaces', 'README.md'), '# Interfaces\n\nContracts other code builds against.\n');
+    const readme = join(dir, 'README.md');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('| Connector API |', '| Interfaces | [interfaces/](interfaces/README.md) | Index |\n| Connector API |'));
+    const r = run(dir, '--json');
+    assert.equal(r.code, 0, r.out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--decisions-since across schemes: dated records count as newer than prefixed ones', () => {
+  const since = (name) => {
+    const r = run(fixture('decisions/srs'), '--decisions', fixture('decisions/records-mixed-schemes'), '--decisions-since', name, '--json');
+    return JSON.parse(r.out).findings.map((f) => f.decision).sort();
+  };
+  assert.deepEqual(since('adr-0010-old-attempts'), ['2026-11-28-new-thing', 'adr-0010-old-attempts']);
+  assert.deepEqual(since('2026-11-28'), ['2026-11-28-new-thing']);
+});
+
+test('a split area folder indexed by its own README, with a moved row that kept its ID, is clean', () => {
+  const r = rules('split-area');
+  assert.equal(r.code, 0, JSON.stringify(r.json.findings));
+  assert.equal(r.json.requirements, 12);
+});
+
+test('the top README may name a split area by its folder alone', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('split-area'), dir, { recursive: true });
+    const readme = join(dir, 'README.md');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('[moderation/](moderation/README.md)', 'moderation/'));
+    assert.equal(run(dir).code, 0);
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('| Moderation | moderation/ |', '| Moderation | moderation |'));
+    assert.deepEqual(JSON.parse(run(dir, '--json').out).findings.map((f) => f.message), [
+      'area file moderation/README.md is not listed in the Areas section',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a split-area finding names the folder index that misses the file', () => {
+  const { json } = rules('split-area-problems');
+  assert.deepEqual(json.findings.map((f) => `${f.file} ${f.message}`).sort(), [
+    "moderation/README.md links appeals.md, which does not exist",
+    "moderation/README.md strikes.md is not listed in this folder's index",
+  ]);
+});
+
+test('duplicate text ignores case, spacing and a trailing period, but not Superseded or Rejected rows', () => {
+  const { json } = rules('moved-row-copy');
+  assert.deepEqual(json.findings.map((f) => f.id), ['AUTH-SES-03']);
+});
+
+test('area-size: a file past the default 60 rows is a finding, and 60 rows is not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('clean'), dir, { recursive: true });
+    const rows = (n) => Array.from({ length: n }, (_, i) => `| BIG-GEN-${String(i + 1).padStart(2, '0')} | The system shall do thing ${i + 1}. | P3 | Test | Proposed |`);
+    const area = (n) => ['# Big', '', '| ID | Requirement | Pri | Verify | Status |', '|---|---|---|---|---|', ...rows(n), ''].join('\n');
+    const readme = join(dir, 'README.md');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace('| Connector API |', '| Big | [big.md](big.md) | Many rows |\n| Connector API |'));
+    writeFileSync(join(dir, 'big.md'), area(60));
+    assert.equal(run(dir).code, 0);
+    writeFileSync(join(dir, 'big.md'), area(61));
+    const json = JSON.parse(run(dir, '--json').out);
+    assert.deepEqual(json.findings.map((f) => `${f.rule} ${f.file}`), ['area-size big.md']);
+    assert.match(json.findings[0].message, /61 requirement rows \(limit 60\)/);
+    assert.equal(run(dir, '--max-rows', '61').code, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('area-size: --max-rows and --max-lines lower the limits', () => {
+  const r = run(fixture('clean'), '--max-rows', '5', '--max-lines', '10', '--json');
+  assert.equal(r.code, 1);
+  const msgs = JSON.parse(r.out).findings.map((f) => `${f.rule} ${f.file} ${f.message}`);
+  assert.equal(msgs.length, 1, msgs.join('\n'));
+  assert.match(msgs[0], /^area-size auth\.md 6 requirement rows \(limit 5\) and 25 lines \(limit 10\)/);
+});
+
+test('decisions sharing an ID or a bare sequence number collide; same-day dated names do not', () => {
+  const { code, json } = decisions('records-collide');
+  assert.equal(code, 1);
+  assert.deepEqual(json.findings.map((f) => `${f.rule} ${f.decision}`).sort(), ['decision-id-collision 42', 'decision-id-collision D-7']);
+});
+
+test('--decisions pointed at a single log file exits 2 and says to split it', () => {
+  const r = run(fixture('decisions/srs'), '--decisions', fixture('decisions/records-clean/0001-lockout.md'));
+  assert.equal(r.code, 2);
+  assert.match(r.err, /one record per decision/);
+});
 
 test('a wrapped change-log item counts, a dated mention without "Accepted" does not', () => {
   const { json } = rules('change-log-shapes');
@@ -186,6 +299,9 @@ test('usage errors exit 2', () => {
   assert.equal(run(fixture('clean'), '--bogus').code, 2);
   assert.equal(run(join(here, 'fixtures', 'does-not-exist')).code, 2);
   assert.equal(run(fixture('clean'), fixture('clean')).code, 2);
+  assert.equal(run(fixture('clean'), '--max-rows').code, 2);
+  assert.equal(run(fixture('clean'), '--max-rows', '0').code, 2);
+  assert.equal(run(fixture('clean'), '--max-lines', '1.5').code, 2);
 });
 
 test('--help exits 0', () => {

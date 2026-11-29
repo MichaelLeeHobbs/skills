@@ -282,7 +282,7 @@ function lint(srsDir, limits) {
     }
     if (byId.has(r.id)) {
       const first = byId.get(r.id);
-      add('duplicate-id', r.file, r.line, `${r.id} is already defined at ${first.file}:${first.line}; IDs are never reused. If two branches took the same number, the one merged second gives its Proposed row the next free number and updates every citation of it (source notes, decision records, tests); an Accepted row never changes ID`, r.id);
+      add('duplicate-id', r.file, r.line, `${r.id} is already defined at ${first.file}:${first.line}; IDs are never reused. If two branches took the same number, the one merged second gives its Proposed row the next free number and updates every citation of it (source notes, decision records, tests); an Accepted row never changes ID. With parallel writers, give each sub-area to one writer at a time`, r.id);
       continue;
     }
     byId.set(r.id, r);
@@ -428,7 +428,7 @@ function lint(srsDir, limits) {
     const log = find('change log');
     const readmeItems = log ? logItems(log.body.map((b) => b.text)) : [];
     if (srs.changelog && readmeItems.some((t) => /^\s*[-*+]\s/.test(t))) {
-      add('change-log-home', file, log.line, 'the README\'s Change log holds entries but CHANGELOG.md exists: move them into CHANGELOG.md and leave the section a one-line pointer, so every decision has one home');
+      add('change-log-home', file, log.line, 'the README\'s Change log holds entries but CHANGELOG.md exists: move them into CHANGELOG.md and leave the section a one-line pointer written as plain text, not a list item, so every decision has one home');
     }
     if (log || srs.changelog) {
       const items = [...readmeItems, ...(srs.changelog ? logItems(srs.changelog.text.split(/\r?\n/)) : [])];
@@ -612,6 +612,10 @@ function compareSrs(oldDir, srs, findings) {
 }
 
 function listRows(srs, status, json) {
+  if (srs.unreadable.length) {
+    console.error(`Cannot read ${srs.unreadable.join(', ')}, so the list would be incomplete.`);
+    return 2;
+  }
   const rows = srs.requirements
     .filter((r) => (r.status ?? '').toLowerCase() === status)
     .map((r) => ({ id: r.id, file: r.file, line: r.line, pri: r.pri, text: r.text }));
@@ -704,6 +708,10 @@ function main(argv) {
   const compareDir = compareArg === null ? null : resolve(compareArg);
   if (compareDir !== null && !isDir(compareDir)) {
     console.error(`Not a directory: ${compareArg}`);
+    return 2;
+  }
+  if (compareDir !== null && (inside(dir, compareDir) || inside(compareDir, dir))) {
+    console.error('The old copy and the SRS folder must not contain each other: put the old copy outside docs/srs, and point --compare at its SRS folder.');
     return 2;
   }
   const { srs, findings } = lint(dir, limits);

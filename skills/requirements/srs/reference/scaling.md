@@ -148,7 +148,8 @@ many small files, and do not commit generated indexes.
   place; git's built-in union merge keeps both sides' lines instead of reporting a conflict. That is safe
   only because change-log lines are never edited after they are written: correct a line with a new one.
   The README's `## Change log` section then holds one line pointing at the file. `srs-lint` reads
-  Accepted lines from either place, and reports `change-log-home` if both hold entries.
+  Accepted lines from either place, and reports `change-log-home` if both hold entries. Only the
+  top-level `CHANGELOG.md` is the change log; one inside an area folder is read as an area file.
 - **Decisions.** One file per decision, so there is nothing to append to.
 - **Indexes.** The decisions folder sorted by name is the decision index. `srs-lint docs/srs --list
   deferred` prints every Deferred row (any status works). A committed index would be one more file every

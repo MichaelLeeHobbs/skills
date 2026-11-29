@@ -73,8 +73,7 @@ name the area or behaviour that is missing; propose the rewrite, not only the co
    the report, fetch the current default branch (without version control, re-open the files) and
    re-read every row a finding cites, and read every
    decision record newer than your brief. Drop findings already fixed, rewrite findings whose row
-   changed, and say in the report which you dropped. With parallel writers, stale findings cause more
-   rework than any other kind.
+   changed, and say in the report which you dropped.
 
 Keep a round log (who raised what, who answered it, what changed). The check reads it.
 
@@ -85,16 +84,16 @@ Keep a round log (who raised what, who answered it, what changed). The check rea
    an Accepted row means a new Proposed row with the next unused ID in that sub-area; the old row is
    superseded only when the developer accepts the new one. A Proposed row may be rewritten in place.
 2. **Decisions**, numbered D1, D2..., each a genuine product call with lettered options and your
-   default marked, at most five per batch, so the developer can answer "D1 a, D2 b" or "all a". Present
-   the next five only after the answers. This shape worked in long real use: about a quarter of the
-   answers were one line. Keep it.
+   default marked, in batches of at most five, so the developer can answer "D1 a, D2 b" or "all a". In
+   a conversation, present the next batch after the answers; in a report-only change, write every
+   batch as its own section of five.
 3. **Left alone**: rows the panels challenged and you kept, with the reason in one line.
 
 ## 6. After the developer answers
 
-Where the SRS is reviewed through pull requests, the report goes in its own report-only change, and the
-approved edits in a separate apply change, which closes the report as superseded when it carries it. Keep
-this shape too: the developer reviews the findings once, and the apply change shows only edits.
+Where the SRS is reviewed through pull requests, the report goes in its own report-only change and the
+approved edits in a separate apply change, which closes the report as superseded when it carries it. The
+developer reviews the findings once, and the apply change shows only edits.
 
 Apply only what they approved, following the SRS README's conventions: new or rewritten rows land as
 Proposed with a source note naming this debate. A row becomes Accepted only when the developer's answer

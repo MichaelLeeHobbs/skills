@@ -399,6 +399,8 @@ test('usage errors exit 2', () => {
   assert.equal(run(fixture('clean'), '--list').code, 2);
   assert.equal(run(fixture('clean'), '--list', 'parked').code, 2);
   assert.equal(run(fixture('clean'), '--list', 'deferred', '--compare', fixture('clean')).code, 2);
+  assert.equal(run(fixture('split-area/moderation'), '--compare', fixture('split-area')).code, 2, 'old copy holds the SRS');
+  assert.equal(run(fixture('split-area'), '--compare', fixture('split-area/moderation')).code, 2, 'SRS holds the old copy');
 });
 
 test('a change log kept in CHANGELOG.md counts, and the README needs only a pointer', () => {
@@ -416,6 +418,8 @@ test('a change log kept in CHANGELOG.md counts, and the README needs only a poin
     rmSync(log);
     const msgs = JSON.parse(run(dir, '--json').out).findings.filter((f) => f.rule === 'readme-section').map((f) => f.message);
     assert.deepEqual(msgs, ['README has no "## Change log" section and there is no CHANGELOG.md']);
+    writeFileSync(log, readFileSync(fixture('changelog-file/CHANGELOG.md'), 'utf8'));
+    assert.equal(run(dir).code, 0, 'CHANGELOG.md alone stands in for the README section');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -437,7 +441,7 @@ test('--compare reports rows removed, added and changed, wherever they live', ()
       dmca,
       readFileSync(dmca, 'utf8')
         .replace('within 24 hours', 'within 48 hours')
-        .replace('| P1 | Demonstration | Proposed |', '| P2 | Demonstration | Proposed |')
+        .replace('| P1 | Demonstration | Proposed |', '| P1 | Test | Proposed |')
         .replace(/^\| MOD-GEN-03 .*\r?\n/m, '')
         .replace(/^(\| MOD-DMCA-02 .*\r?\n)/m, '$1| MOD-DMCA-03 | The system shall restore content after a valid counter-notice. | P1 | Test | Proposed |\n'),
     );
@@ -450,8 +454,12 @@ test('--compare reports rows removed, added and changed, wherever they live', ()
       'compare-changed MOD-DMCA-02',
       'compare-removed MOD-GEN-03',
     ]);
-    assert.match(json.findings.find((f) => f.id === 'MOD-DMCA-02').message, /changed Pri /);
+    assert.match(json.findings.find((f) => f.id === 'MOD-DMCA-02').message, /changed Verify /);
     assert.deepEqual(json.compared, { rows: 12, differ: 4 });
+    const strikes = join(dir, 'moderation', 'strikes.md');
+    writeFileSync(strikes, readFileSync(strikes, 'utf8').replace('| P2 | Test | Proposed |', '| P1 | Test | Deferred |'));
+    const after = JSON.parse(run(dir, '--compare', fixture('split-area-before'), '--json').out);
+    assert.match(after.findings.find((f) => f.id === 'MOD-STR-02').message, /changed Pri, Status /);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -468,7 +476,9 @@ test('--list prints the rows with one status and exits 0', () => {
   assert.equal(r.code, 0);
   const json = JSON.parse(r.out);
   assert.equal(json.status, 'deferred');
-  assert.ok(json.rows.length > 0 && json.rows.every((x) => /^[A-Z]+-[A-Z]+-\d+$/.test(x.id)), r.out);
+  assert.deepEqual(json.rows.map((x) => x.id), ['AUTH-SES-02']);
+  const accepted = JSON.parse(run(fixture('clean'), '--list', 'accepted', '--json').out).rows.map((x) => x.id);
+  assert.ok(accepted.length > 0 && !accepted.includes('AUTH-SES-02'), accepted.join(' '));
   assert.match(run(fixture('clean'), '--list', 'deferred').out, /srs-lint: \d+ deferred row\(s\)$/m);
 });
 

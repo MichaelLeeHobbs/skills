@@ -40,3 +40,18 @@ Patch: wording only.
   `Superseded by <new ID>` when the developer accepts the change. Note the version in the change log.
 - Errors and limits are part of the contract. A spec that lists only the happy path is incomplete.
 - Name the consumers. The domain and scope reviewers of a debate need to know who breaks.
+
+## Internal shared models
+
+An interface spec is not only for outside consumers. When two or more areas describe the same entity (a
+post, an order, a patient record), each tends to describe it differently: one gives it a state the other
+lacks, one names a field the other calls something else. Suggest a shared model to the developer as soon as
+you see a second area define the same entity.
+
+- Write it as an interface spec, `interfaces/<entity>-model.md`, with its own area code and version. Its
+  rows state the entity's fields, their meaning, its states and the transitions between them.
+- Consumers are the areas that use it. Name them in the header.
+- Area rows cite the model's IDs instead of describing the entity again (`... in any state CORE-POST-04
+  allows`), as [one rule, one home](one-rule-one-home.md) says.
+- Design the model before the areas that use it get new rows, so they are drafted against one shape.
+- An internal model still names shapes only in its own file. Area rows stay requirements.

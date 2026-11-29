@@ -4,7 +4,7 @@ The checks `scripts/srs-lint.mjs` runs, for an agent without Node. Running them 
 less reliable, so report that the script did not run. Mark each item pass or fail and name the row.
 Ignore tables inside fenced code blocks.
 
-## Requirement rows (every `.md` except README.md and trace.md)
+## Requirement rows (every `.md` except the top README.md, CHANGELOG.md and trace.md)
 
 A requirement table is one whose header has both an ID and a Requirement column, in any order.
 
@@ -18,7 +18,7 @@ A requirement table is one whose header has both an ID and a Requirement column,
    Superseded.
 8. Every Proposed or Accepted row outside `interfaces/` uses shall, should or may.
 9. No area or interface file holds more than 60 requirement rows or 300 lines (or the limits the README
-   records). README.md and trace.md are exempt.
+   records). README.md, CHANGELOG.md and trace.md are exempt.
 10. No two rows outside `interfaces/` that are not Superseded or Rejected have the same requirement text,
     ignoring case, spacing and a final period. A moved row keeps its ID; a copy left behind fails.
 10a. No two such rows in different areas (a top-level file, or a top-level folder of sub-area files)
@@ -29,18 +29,21 @@ A requirement table is one whose header has both an ID and a Requirement column,
 10b. Every requirement ID written in the Requirement text of a Proposed, Accepted or Deferred row
     (outside backticks, other than the row's own) exists and is not Rejected. A Proposed row does not
     cite a Superseded row, and an Accepted row cites only Accepted or Superseded rows.
+10c. No `README.md` inside a folder holds requirement rows, and no `<area>.md` sits next to an
+    `<area>/` folder: a split area's parent is an index only.
 
 ## README.md
 
 11. It exists and has these `##` sections: Purpose, Scope, Out of scope, User classes, Conventions,
-   Areas, Completeness summary, Change log.
+   Areas, Completeness summary, and Change log (which may be left out when `CHANGELOG.md` exists).
 12. It holds exactly one `<!-- srs-summary:start -->` followed by one `<!-- srs-summary:end -->`.
 13. The Areas section names every area and interface file, and every `.md` link in it exists. A file in
     a folder that has its own `README.md` may be listed in that README instead, and the Areas section
     names the folder (`moderation/` or `moderation/README.md`). Every `.md` link in a folder README
     exists.
-14. Every Accepted ID appears, spelled out after the word Accepted, in a Change log item that carries a
-    `YYYY-MM-DD` date. An item may wrap onto indented continuation lines.
+14. Every Accepted ID appears, spelled out after the word Accepted, in a change-log item that carries a
+    `YYYY-MM-DD` date, in `CHANGELOG.md` or the README's Change log section. An item may wrap onto
+    indented continuation lines. When `CHANGELOG.md` exists, the README's section holds no list items.
 
 ## trace.md, when it exists
 
@@ -65,3 +68,9 @@ A trace table is one whose header has an ID column.
     letter-prefixed one such as `adr-0010-...`). A folder with no records fails.
 21. No two records (from the "checked from" file on) share an ID, and no two records named with a bare
     counter (`0042-<slug>.md`) share a number. Date-named records (`2026-11-28-<slug>.md`) are not counters.
+
+## A move, when you split a file or move rows
+
+22. Every requirement ID in the copy from before the move is still present, with the same Requirement,
+    Pri, Verify and Status text, and no ID is new. Which file a row lives in may change. (The script's
+    `--compare <old copy>` runs this check.)

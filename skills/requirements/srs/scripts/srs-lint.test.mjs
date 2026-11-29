@@ -57,6 +57,8 @@ const cases = {
   'area-size': ['area-size'],
   'restated-rule': ['near-duplicate'],
   'cite-target': ['cite-target', 'cite-target', 'cite-target', 'cite-target'],
+  'area-parent': ['area-parent', 'area-parent'],
+  'changelog-home': ['change-log-home'],
 };
 
 test('near-duplicate: a restated rule across areas is flagged; same-area, waived, prose-negated and short rows are not', () => {
@@ -392,6 +394,92 @@ test('usage errors exit 2', () => {
   assert.equal(run(fixture('clean'), '--max-rows').code, 2);
   assert.equal(run(fixture('clean'), '--max-rows', '0').code, 2);
   assert.equal(run(fixture('clean'), '--max-lines', '1.5').code, 2);
+  assert.equal(run(fixture('clean'), '--compare').code, 2);
+  assert.equal(run(fixture('clean'), '--compare', join(here, 'fixtures', 'does-not-exist')).code, 2);
+  assert.equal(run(fixture('clean'), '--list').code, 2);
+  assert.equal(run(fixture('clean'), '--list', 'parked').code, 2);
+  assert.equal(run(fixture('clean'), '--list', 'deferred', '--compare', fixture('clean')).code, 2);
+  assert.equal(run(fixture('split-area/moderation'), '--compare', fixture('split-area')).code, 2, 'old copy holds the SRS');
+  assert.equal(run(fixture('split-area'), '--compare', fixture('split-area/moderation')).code, 2, 'SRS holds the old copy');
+});
+
+test('a change log kept in CHANGELOG.md counts, and the README needs only a pointer', () => {
+  const r = rules('changelog-file');
+  assert.equal(r.code, 0, JSON.stringify(r.json.findings));
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('changelog-file'), dir, { recursive: true });
+    const log = join(dir, 'CHANGELOG.md');
+    writeFileSync(log, readFileSync(log, 'utf8').replace('Accepted AUTH-USR-01, ', 'Accepted '));
+    assert.deepEqual(JSON.parse(run(dir, '--json').out).findings.map((f) => `${f.rule} ${f.id}`), ['change-log AUTH-USR-01']);
+    const readme = join(dir, 'README.md');
+    const text = readFileSync(readme, 'utf8');
+    writeFileSync(readme, text.slice(0, text.indexOf('## Change log')));
+    rmSync(log);
+    const msgs = JSON.parse(run(dir, '--json').out).findings.filter((f) => f.rule === 'readme-section').map((f) => f.message);
+    assert.deepEqual(msgs, ['README has no "## Change log" section and there is no CHANGELOG.md']);
+    writeFileSync(log, readFileSync(fixture('changelog-file/CHANGELOG.md'), 'utf8'));
+    assert.equal(run(dir).code, 0, 'CHANGELOG.md alone stands in for the README section');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--compare: a split that only moved rows differs in nothing', () => {
+  const r = run(fixture('split-area'), '--compare', fixture('split-area-before'), '--json');
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(JSON.parse(r.out).compared, { rows: 12, differ: 0 });
+  assert.match(run(fixture('split-area'), '--compare', fixture('split-area-before')).out, /12 row\(s\) compared with .*, 0 differ$/m);
+});
+
+test('--compare reports rows removed, added and changed, wherever they live', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srs-lint-'));
+  try {
+    cpSync(fixture('split-area'), dir, { recursive: true });
+    const dmca = join(dir, 'moderation', 'dmca.md');
+    writeFileSync(
+      dmca,
+      readFileSync(dmca, 'utf8')
+        .replace('within 24 hours', 'within 48 hours')
+        .replace('| P1 | Demonstration | Proposed |', '| P1 | Test | Proposed |')
+        .replace(/^\| MOD-GEN-03 .*\r?\n/m, '')
+        .replace(/^(\| MOD-DMCA-02 .*\r?\n)/m, '$1| MOD-DMCA-03 | The system shall restore content after a valid counter-notice. | P1 | Test | Proposed |\n'),
+    );
+    const r = run(dir, '--compare', fixture('split-area-before'), '--json');
+    assert.equal(r.code, 1);
+    const json = JSON.parse(r.out);
+    assert.deepEqual(json.findings.map((f) => `${f.rule} ${f.id}`).sort(), [
+      'compare-added MOD-DMCA-03',
+      'compare-changed MOD-DMCA-01',
+      'compare-changed MOD-DMCA-02',
+      'compare-removed MOD-GEN-03',
+    ]);
+    assert.match(json.findings.find((f) => f.id === 'MOD-DMCA-02').message, /changed Verify /);
+    assert.deepEqual(json.compared, { rows: 12, differ: 4 });
+    const strikes = join(dir, 'moderation', 'strikes.md');
+    writeFileSync(strikes, readFileSync(strikes, 'utf8').replace('| P2 | Test | Proposed |', '| P1 | Test | Deferred |'));
+    const after = JSON.parse(run(dir, '--compare', fixture('split-area-before'), '--json').out);
+    assert.match(after.findings.find((f) => f.id === 'MOD-STR-02').message, /changed Pri, Status /);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--compare against a folder with no rows is a finding, not a clean pass', () => {
+  const r = run(fixture('clean'), '--compare', fixture('no-readme').replace('no-readme', 'empty'), '--json');
+  assert.equal(r.code, 1);
+  assert.ok(JSON.parse(r.out).findings.some((f) => f.rule === 'compare-empty'));
+});
+
+test('--list prints the rows with one status and exits 0', () => {
+  const r = run(fixture('clean'), '--list', 'Deferred', '--json');
+  assert.equal(r.code, 0);
+  const json = JSON.parse(r.out);
+  assert.equal(json.status, 'deferred');
+  assert.deepEqual(json.rows.map((x) => x.id), ['AUTH-SES-02']);
+  const accepted = JSON.parse(run(fixture('clean'), '--list', 'accepted', '--json').out).rows.map((x) => x.id);
+  assert.ok(accepted.length > 0 && !accepted.includes('AUTH-SES-02'), accepted.join(' '));
+  assert.match(run(fixture('clean'), '--list', 'deferred').out, /srs-lint: \d+ deferred row\(s\)$/m);
 });
 
 test('--help exits 0', () => {

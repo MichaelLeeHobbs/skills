@@ -69,6 +69,11 @@ name the area or behaviour that is missing; propose the rewrite, not only the co
    their disputed findings must be answered by the other.
 3. **Merge.** You merge the notes into one numbered list, drop duplicates, check every quoted row
    against the file, and keep real disagreements as decisions.
+4. **Re-check.** Other sessions may have changed the SRS while the panels argued. As the last step before
+   the report, fetch the current default branch (without version control, re-open the files) and
+   re-read every row a finding cites, and read every
+   decision record newer than your brief. Drop findings already fixed, rewrite findings whose row
+   changed, and say in the report which you dropped.
 
 Keep a round log (who raised what, who answered it, what changed). The check reads it.
 
@@ -78,11 +83,17 @@ Keep a round log (who raised what, who answered it, what changed). The check rea
    panels that raised it, the problem in one or two lines, and the fix as a row ready to paste. Fixing
    an Accepted row means a new Proposed row with the next unused ID in that sub-area; the old row is
    superseded only when the developer accepts the new one. A Proposed row may be rewritten in place.
-2. **Decisions**, numbered D1, D2..., each a genuine product call with the options and your default, so
-   the developer can answer "D1 default, D2 b".
+2. **Decisions**, numbered D1, D2..., each a genuine product call with lettered options and your
+   default marked, in batches of at most five, so the developer can answer "D1 a, D2 b" or "all a". In
+   a conversation, present the next batch after the answers; in a report-only change, write every
+   batch as its own section of five.
 3. **Left alone**: rows the panels challenged and you kept, with the reason in one line.
 
 ## 6. After the developer answers
+
+Where the SRS is reviewed through pull requests, the report goes in its own report-only change and the
+approved edits in a separate apply change, which closes the report as superseded when it carries it. The
+developer reviews the findings once, and the apply change shows only edits.
 
 Apply only what they approved, following the SRS README's conventions: new or rewritten rows land as
 Proposed with a source note naming this debate. A row becomes Accepted only when the developer's answer
@@ -95,8 +106,9 @@ Before you send the report, confirm and list as pass or fail:
 
 - every finding cites an ID that exists in the SRS, or names a missing area or behaviour;
 - every proposed row has an ID, all five columns and an allowed Pri and Verify;
-- every decision has a default;
-- every panel's note was answered by at least one other panel in round 2.
+- every decision has lettered options and a default, and no batch holds more than five;
+- every panel's note was answered by at least one other panel in round 2;
+- the re-check ran against the current default branch, with the commit (or time) you read named in the report.
 
 An item you cannot evaluate fails. Fix and recheck, or send the report with the failing items at the top.
 

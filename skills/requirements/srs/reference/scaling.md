@@ -7,8 +7,8 @@ move, and keep parallel sessions from taking the same ID.
 ## How big a file may get
 
 An area or interface file holds at most **60 requirement rows and 300 lines**. Past either limit,
-`srs-lint` reports `area-size` and you split the file before going on. The top `README.md` and
-`trace.md` are exempt: the change log and the trace are one short line per decision or verdict, read by
+`srs-lint` reports `area-size` and you split the file before going on. The top `README.md`,
+`CHANGELOG.md` and `trace.md` are exempt: the change log and the trace are one short line per decision or verdict, read by
 date or by ID rather than end to end. An interface spec past the limit is split into smaller contracts,
 each with its own version, not into sub-areas.
 
@@ -40,13 +40,34 @@ docs/srs/
 
 - **Move whole sub-areas.** Every row in `dmca.md` was already `MOD-DMCA-NN`, so no ID changes and the
   prefix still tells a reader which file holds the row.
+- **The parent is an index only.** `moderation/README.md` holds the purpose, the code and the table of
+  files, and no requirement rows. Rows that fit no sub-area go to a `general.md`. Remove the old
+  `moderation.md` once its rows have moved. When a parent kept rows next to its folder, the developer
+  had to ask whether they overlapped the sub-areas. `srs-lint` reports `area-parent` for rows in a folder
+  index and for an `<area>.md` next to an `<area>/` folder.
 - Two or three small sub-areas may share a file while it stays under the limits.
 - The top README names the folder (or its `README.md`) in Areas. The folder's `README.md` lists each
   of its files. `srs-lint` checks both, and checks that every link in the folder index exists.
 - A single sub-area past 60 rows is too broad. Open a new sub-area code for its next coherent slice
   and move the rows that belong there. They keep their old IDs, as below.
 - Split when the lint first fires, not at the end of a review. A split that only moves rows is a quick
-  change to review: the same IDs, the same text, a new file.
+  change to review: the same IDs, the same text, a new file. When `area-size` fires on a branch that is
+  adding rows, stop and make the split its own change first, so moves and new content never mix.
+- No limit on the number of sub-areas: the row limit already bounds an area.
+
+## Prove a move changed nothing
+
+A move is safe only if every row comes out exactly as it went in. Prove it rather than eyeballing the diff:
+
+1. Put a copy of the SRS as it was before the move in a folder outside `docs/srs/`. With git, for
+   example `git worktree add <scratch folder> <base branch>`, then use `<scratch folder>/docs/srs`.
+2. Run `node <srs skill folder>/scripts/srs-lint.mjs docs/srs --compare <old copy>`.
+3. It reports every row removed (`compare-removed`), added (`compare-added`) or changed in its text,
+   Pri, Verify or Status (`compare-changed`), and ignores which file a row lives in. Exit 0 with
+   `0 differ` is the proof: say it in the change's description (`1910 rows compared, 0 differ`).
+4. Remove the scratch copy afterwards (`git worktree remove <scratch folder>`).
+
+Without Node, sort both copies' rows by ID and compare them by hand; say the script did not run.
 
 Rejected alternative: sibling files at the top level (`moderation-dmca.md`, `moderation-strikes.md`).
 They leave the area with no home for its purpose line, and the top-level index grows by one row per
@@ -69,7 +90,10 @@ is left behind: no copy, no pointer row, no `Superseded by`. Git history records
   similar rows in different areas, and [one rule, one home](one-rule-one-home.md) says how to keep one
   and cite it from the others.
 - The prefix records where a row was born, not where it lives. `MOD-GEN-03` inside `dmca.md` is
-  correct. Say so in its source note (`moved from the general sub-area when the area was split`).
+  correct. Its source note must say where it moved from (`moved from the general sub-area when the area
+  was split`): once history is squashed or the SRS changes repository, that note is the only record.
+- No `Moved to` status and no pointer row. A pointer row would hold the same ID twice, and writers append
+  to whichever copy they find first.
 - `Superseded by` stays for what it means: the requirement changed. A move is not a change.
 - The next number for a prefix is one more than the highest ever used with that prefix anywhere in the
   SRS, wherever those rows now live.
@@ -101,10 +125,35 @@ or the file name), or when two counter-named records share a number (`0042-locko
 `0042-attempts.md`). Run it in CI or before every merge: that is where collisions from parallel
 branches meet.
 
-**Requirement rows.** Two branches adding to one sub-area can both take `AUTH-USR-06`. After the merge,
-`srs-lint` reports `duplicate-id`. The branch merged second renumbers its rows to the next free number;
-a Proposed row may change ID because nothing has been built against it yet. An Accepted row never
-changes ID, so accept rows on the main line, not on long-lived branches.
+**Requirement rows.** Two branches adding to one sub-area can both take `AUTH-USR-06`. Prevent it by
+assignment: with parallel writers, give each sub-area to one writer at a time. When it happens anyway,
+`srs-lint` reports `duplicate-id` after the merge. The branch merged second renumbers its rows to the
+next free number and updates every citation of the old number in the same change: source notes, decision
+records, tests. A Proposed row may change ID because nothing has been built against it yet, so tests cite
+only Accepted IDs. An Accepted row never changes ID, so accept rows on the main line, not on long-lived
+branches.
+
+Rejected alternatives: temporary branch IDs numbered at merge add a rewrite step to every merge, which is
+the step a busy session skips, and number ranges per session need a claims file that becomes its own
+conflict hotspot. One decision file per day was also rejected: two sessions deciding on the same day
+would append to the same file again.
+
+## Change log and other shared files
+
+With parallel writers, a file every change edits conflicts on every merge. Keep append-only records in
+many small files, and do not commit generated indexes.
+
+- **Change log.** Keep it in `docs/srs/CHANGELOG.md`, not in the README, and add this line to the repo's
+  `.gitattributes`: `docs/srs/CHANGELOG.md merge=union`. Every apply change prepends a line at the same
+  place; git's built-in union merge keeps both sides' lines instead of reporting a conflict. That is safe
+  only because change-log lines are never edited after they are written: correct a line with a new one.
+  The README's `## Change log` section then holds one line pointing at the file. `srs-lint` reads
+  Accepted lines from either place, and reports `change-log-home` if both hold entries. Only the
+  top-level `CHANGELOG.md` is the change log; one inside an area folder is read as an area file.
+- **Decisions.** One file per decision, so there is nothing to append to.
+- **Indexes.** The decisions folder sorted by name is the decision index. `srs-lint docs/srs --list
+  deferred` prints every Deferred row (any status works). A committed index would be one more file every
+  branch rewrites, and would need regenerating after every merge.
 
 ## Moving an existing SRS to these rules
 
@@ -128,3 +177,8 @@ changes ID, so accept rows on the main line, not on long-lived branches.
    update the rows that cite it.
 5. Record the change in the README: the Decisions convention names the folder and the naming scheme,
    and a change-log line says the layout changed.
+6. Rows in a folder `README.md`, or an `<area>.md` next to its `<area>/` folder (`area-parent`): move
+   those rows into the folder's sub-area files (a `general.md` if none fits), prove it with `--compare`,
+   and remove the emptied file.
+7. A change log in the README: move its lines, unchanged and in order, into `CHANGELOG.md`, leave a
+   pointer line in the README section, and add the `merge=union` line to `.gitattributes`.

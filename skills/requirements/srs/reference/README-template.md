@@ -30,9 +30,11 @@ These rules govern every file in this folder. Skills and agents that read or wri
 
 **Files.** `README.md` (this file), one `<area>.md` per area with nested headings for sub-areas,
 `interfaces/<name>.md` for contracts other code builds against (each with its own semver in its header),
-and `trace.md`, which only the verifier writes. An area or interface file holds at most 60 requirement rows and 300 lines.
-A larger area is a folder, `<area>/README.md` (its purpose, code and a table of its files) plus one
-`<area>/<sub-area>.md` per sub-area. A row that moves keeps its ID and leaves no copy behind.
+`CHANGELOG.md` for the change log, and `trace.md`, which only the verifier writes. An area or interface
+file holds at most 60 requirement rows and 300 lines. A larger area is a folder, `<area>/README.md` (its
+purpose, code and a table of its files, and no rows) plus one `<area>/<sub-area>.md` per sub-area. A row
+that moves keeps its ID, leaves no copy behind, and its source note says where it moved from. Each rule
+lives in one row; other rows cite its ID instead of restating it.
 
 **One rule, one home.** Each rule lives in one row. Another area that depends on it writes that row's
 ID in its own Requirement text ("shall apply UPL-CNF-01 to bulk imports") and never restates the rule.
@@ -53,7 +55,7 @@ row's area file: `<ID>: distinct from <ID>: <why>`.
   (reasoning written out).
 - **Status** `Proposed`, `Accepted`, `Deferred`, `Rejected`, or `Superseded by <ID>`. Anyone may add a
   Proposed row. Only the developer moves a row to Accepted, Deferred or Rejected, in their own words, and
-  each such decision gets a dated line in the change log naming every ID it moved, with the word
+  each such decision gets a dated line in `CHANGELOG.md` naming every ID it moved, with the word
   Accepted before the IDs it accepts.
 
 **Wording.** `shall` is mandatory, `should` is expected, `may` is permitted. Each requirement is
@@ -99,6 +101,4 @@ Not generated yet.
 
 ## Change log
 
-Newest first. One line per decision: the date, what moved, and the developer's words.
-
-- YYYY-MM-DD: Created.
+In [CHANGELOG.md](CHANGELOG.md): one dated line per decision, newest first, never edited once written.

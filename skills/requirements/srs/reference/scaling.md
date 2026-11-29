@@ -66,7 +66,7 @@ is left behind: no copy, no pointer row, no `Superseded by`. Git history records
   event" under both Strikes and DMCA) are reworded to name their context, which also makes each one
   testable on its own.
 - A copy that was edited after it was made is still a copy. `srs-lint` reports `near-duplicate` for
-  similar rows in different files, and [one rule, one home](one-rule-one-home.md) says how to keep one
+  similar rows in different areas, and [one rule, one home](one-rule-one-home.md) says how to keep one
   and cite it from the others.
 - The prefix records where a row was born, not where it lives. `MOD-GEN-03` inside `dmca.md` is
   correct. Say so in its source note (`moved from the general sub-area when the area was split`).

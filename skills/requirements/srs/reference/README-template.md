@@ -36,8 +36,8 @@ A larger area is a folder, `<area>/README.md` (its purpose, code and a table of 
 
 **One rule, one home.** Each rule lives in one row. Another area that depends on it writes that row's
 ID in its own Requirement text ("shall apply UPL-CNF-01 to bulk imports") and never restates the rule.
-Two similar rows in different files that are different rules carry a line naming both IDs around
-"distinct from", with the reason.
+Two similar rows in different areas that are different rules carry a line under a table in either
+row's area file: `<ID>: distinct from <ID>: <why>`.
 
 **Requirement rows.** Every requirement is one row of a table with exactly these columns:
 

@@ -126,8 +126,8 @@ by some SRS row. [Decisions](reference/decisions.md) says how it decides, and ho
 with older records.
 It also reports decision records that share an ID (`decision-id-collision`): two parallel sessions took
 the same one. Rename one record and its citations; [large SRSs](reference/scaling.md) shows names that
-cannot collide. `near-duplicate` (similar text in two files) and `cite-target` (a citation of a
-missing, Rejected or Superseded ID) mean a rule has more than one home: follow
+cannot collide. `near-duplicate` (similar text in two areas) and `cite-target` (a citation of a
+missing, Rejected or out-of-date ID) mean a rule has more than one home: follow
 [one rule, one home](reference/one-rule-one-home.md). If the README records other size limits, pass them as `--max-rows <n>` and
 `--max-lines <n>`.
 Add `--json` for a machine-readable list. Exit 0 means clean. Exit 1 lists findings as

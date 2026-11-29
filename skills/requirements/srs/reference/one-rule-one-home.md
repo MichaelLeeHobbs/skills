@@ -3,9 +3,9 @@
 Each rule lives in exactly one requirement row: its home. Any other area that depends on the rule cites
 the home's ID and never restates it.
 
-A restated rule drifts. In one day of review on a 1,200-row SRS, one upload confirmation rule lived in
-four area files. When the rule changed, two of the copies kept the old clause. A builder reading either
-of those built the old rule, and nothing told a reviewer the copies disagreed.
+A restated rule drifts. When the rule changes, whoever changes it updates the copies they find, and the
+others keep the old clause. A builder reading one of those builds the old rule, and nothing tells a
+reviewer the copies disagree, because no review reads every area at once.
 
 ## Citing a rule
 
@@ -24,10 +24,17 @@ rule's content (its numbers, its wording) to the home row:
 - An outside name shaped like an ID (`ISO-IEC-27001`) goes in backticks, which tells `srs-lint` it is
   not a citation.
 
-`srs-lint` reports `cite-target` when a row that is not Superseded or Rejected cites an ID that does not
-exist, is Rejected, or is Superseded (cite its replacement), and when an Accepted row cites a rule that
-is not Accepted. A row is accepted with or after the rule it cites, never before it, because the
-builder would otherwise build toward text the developer has not agreed.
+`srs-lint` reports `cite-target` when a Proposed, Accepted or Deferred row cites an ID that:
+
+- does not exist, or is Rejected;
+- is Superseded, and the citing row is Proposed (revise it to cite the replacement);
+- is not Accepted, and the citing row is Accepted. A row is accepted with or after the rule it cites,
+  never before it, because the builder would otherwise build toward text the developer has not agreed.
+
+An Accepted or Deferred row that cites a Superseded rule is not a finding. Its text is frozen, so the
+citation follows the `Superseded by` chain to the rule's current row. That is what makes "change it in
+one place" true: superseding the home does not force a replacement for every row that cites it. Rows
+whose Status cell is malformed are skipped here, since `bad-status` already reports them.
 
 ## Finding restated rules
 
@@ -35,9 +42,9 @@ builder would otherwise build toward text the developer has not agreed.
 `interfaces/`):
 
 - `duplicate-text`: the same text, ignoring case, spacing and a final period. Any two files, or one.
-- `near-duplicate`: two rows in different files whose content words overlap by 60% or more (Jaccard
-  similarity of the two word sets). Each later row is reported once, naming its closest match and any
-  others.
+- `near-duplicate`: two rows in different areas whose content words overlap by 60% or more (Jaccard
+  similarity of the two word sets). Each later row in file order is reported once, naming its closest
+  match and any others. The reported row is not necessarily the copy: it may be the home.
 
 How the near-duplicate check counts words, so you can predict it:
 
@@ -46,10 +53,11 @@ How the near-duplicate check counts words, so you can predict it:
   `may`, `system`) and a final plural `s`.
 - In an SRS of 20 or more compared rows, it also drops every word that appears in more than a quarter
   of them. That removes a house template (`on the patient banner`) without a list per project.
-- It skips a row left with fewer than 5 words. Short rows match each other by chance (`shall support
-  dark mode`, `shall support light mode`), so only exact copies of them are reported.
-- It compares rows in different files only. Rows in one file are read side by side, and a sub-area's
-  rows often share a template on purpose.
+- It skips a row left with fewer than 5 words. Short rows match each other by chance (`shall export
+  the audit log as CSV`, `... as PDF`), so only exact copies of them are reported.
+- It compares rows in different areas only. An area is a top-level file, or a top-level folder with all
+  the sub-area files under it. An area's rows are written together and often share a template on
+  purpose, while drift happens between areas, where no single review reads both copies.
 
 The check is a finding, not a warning: `srs-lint` has no warning level, and a warning nobody acts on is
 how one rule came to live in four places. The check uses no network and no model, so the same SRS always
@@ -59,14 +67,18 @@ or change a row (mode 2 of the skill).
 
 ### When two similar rows are different rules
 
-Write one line outside the tables, in either file, naming both IDs around the words `distinct from`, and
-say why:
+Write one line outside the tables, in the area file of either row (not the top README), in exactly this
+form: IDs, a colon, `distinct from`, IDs, a colon, and the reason.
 
 ```
 MED-UPL-02: distinct from UPL-CNF-02 and UPL-CNF-03: the media library confirms an owner, not a size.
 ```
 
-Every ID before `distinct from` is waived against every ID after it, for `near-duplicate` only. An exact
+Every ID before `distinct from` is waived against every ID after it, for `near-duplicate` only. IDs on
+either side are separated by commas or `and`. The line must start with the IDs (a list marker is
+allowed) and end with a reason, so a sentence that merely contains the words, such as "it is not
+distinct from UPL-CNF-01", waives nothing. The finding's message spells out the line to add, naming
+every match. An exact
 duplicate is never waived: reword each row to name its context. A waiver is a claim the developer can
 dispute, so propose it in the same report as any other change rather than adding it silently.
 
@@ -81,7 +93,8 @@ dispute, so propose it in the same report as any other change rather than adding
    each copy's wording side by side and recommend one.
 4. **Bring the home up to date.** If the wording that stands is not the home's, draft a Proposed
    replacement for the home row. On acceptance the old home row becomes `Superseded by <new ID>`, as for
-   any change. Cite the new ID from then on.
+   any change. New and Proposed rows cite the new ID. Accepted rows that cite the old ID keep it and
+   follow the chain, but list them in your report so the developer sees every area the change reaches.
 5. **Retire each copy by rejection, never deletion.** A deleted row's ID vanishes, can be handed out
    again, and leaves tests and trace lines citing nothing.
    - A copy that says only the rule: ask the developer to reject it as a duplicate of the home. A

@@ -188,20 +188,21 @@ const contentWords = (text) =>
     .filter((w) => w && !STOP_WORDS.has(w) && (w.length > 1 || /\d/.test(w)))
     .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
 const pairKey = (a, b) => (a < b ? `${a} ${b}` : `${b} ${a}`);
+const areaOf = (file) => file.split('/')[0];
 
-// A line outside tables such as "UPL-CNF-02: distinct from MED-UPL-07: <why>" waives the near-duplicate
-// check for every ID before "distinct from" paired with every ID after it.
+const WAIVER_ID = '`?[A-Z][A-Z0-9]*-[A-Z][A-Z0-9]*-\\d{2,}`?';
+const WAIVER_IDS = `${WAIVER_ID}(?:\\s*,\\s*(?:and\\s+)?${WAIVER_ID}|\\s+and\\s+${WAIVER_ID})*`;
+// Format: "A: distinct from B, C: <why>". Anchored so prose such as "not distinct from" waives nothing.
+const WAIVER_RE = new RegExp(`^\\s*(?:[-*+]\\s+)?(${WAIVER_IDS})\\s*:\\s*distinct from\\s+(${WAIVER_IDS})\\s*:\\s*\\S`, 'i');
+
 function nearDuplicateWaivers(srsDir, areaFiles) {
   const waived = new Set();
   for (const f of areaFiles) {
     const fenced = fenceTracker();
     for (const line of readFileSync(join(srsDir, f), 'utf8').split(/\r?\n/)) {
-      if (fenced(line) || line.trim().startsWith('|')) continue;
-      const m = /\bdistinct from\b/i.exec(line);
+      const m = !fenced(line) && WAIVER_RE.exec(line);
       if (!m) continue;
-      const before = line.slice(0, m.index).match(ID_IN_TEXT) ?? [];
-      const after = line.slice(m.index).match(ID_IN_TEXT) ?? [];
-      for (const a of before) for (const b of after) waived.add(pairKey(a, b));
+      for (const a of m[1].match(ID_IN_TEXT) ?? []) for (const b of m[2].match(ID_IN_TEXT) ?? []) waived.add(pairKey(a, b));
     }
   }
   return waived;
@@ -278,8 +279,10 @@ function lint(srsDir, limits) {
         if (c === r.id || (target && target.status === null)) continue;
         if (!target) add('cite-target', r.file, r.line, `cites ${c}, which does not exist`, r.id);
         else if (target.status === 'Rejected') add('cite-target', r.file, r.line, `cites ${c}, which is Rejected; cite the row that holds the rule now`, r.id);
+        // Accepted and Deferred text is frozen, so their citations follow the Superseded-by chain (whose
+        // breaks supersede-target reports); only a Proposed row can still be revised to cite the current ID.
         else if (target.status === 'Superseded') {
-          add('cite-target', r.file, r.line, `cites ${c}, which is superseded${target.supersededBy ? `; cite ${target.supersededBy} instead` : ''}`, r.id);
+          if (r.status === 'Proposed') add('cite-target', r.file, r.line, `cites ${c}, which is superseded${target.supersededBy ? `; cite ${target.supersededBy} instead` : ''}`, r.id);
         } else if (r.status === 'Accepted' && target.status !== 'Accepted') {
           add('cite-target', r.file, r.line, `is Accepted but cites ${c}, which is ${target.status}; a row is accepted only with or after the rule it cites`, r.id);
         }
@@ -306,7 +309,8 @@ function lint(srsDir, limits) {
     }
   }
 
-  // Only across files: rows in one file are read side by side, and a sub-area's rows often share a template.
+  // Only across areas (a top-level file or folder): an area's rows are written together and often share a
+  // template, and restated rules drift between areas, where no reviewer reads both copies.
   const rowsWithWord = new Map();
   for (const c of compared) for (const w of new Set(c.words)) rowsWithWord.set(w, (rowsWithWord.get(w) ?? 0) + 1);
   const boilerplate = (w) => compared.length >= BOILERPLATE_MIN_ROWS && rowsWithWord.get(w) > compared.length * BOILERPLATE_SHARE;
@@ -317,7 +321,7 @@ function lint(srsDir, limits) {
     const matches = [];
     for (let i = 0; i < j; i++) {
       const a = sets[i];
-      if (a.r.file === b.r.file || waived.has(pairKey(a.r.id, b.r.id))) continue;
+      if (areaOf(a.r.file) === areaOf(b.r.file) || waived.has(pairKey(a.r.id, b.r.id))) continue;
       if (Math.min(a.words.size, b.words.size) / Math.max(a.words.size, b.words.size) < NEAR_DUP_JACCARD) continue;
       let shared = 0;
       for (const w of a.words) if (b.words.has(w)) shared++;
@@ -328,8 +332,9 @@ function lint(srsDir, limits) {
     matches.sort((x, y) => y.jaccard - x.jaccard);
     const { a, jaccard } = matches[0];
     const others = matches.slice(1).map((m) => m.a.id);
-    const also = others.length ? ` (also like ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''})` : '';
-    add('near-duplicate', b.r.file, b.r.line, `shares ${Math.round(jaccard * 100)}% of its words with ${a.id} at ${a.file}:${a.line}${also}; if they state one rule, keep it in one row and make the other cite that row's ID instead of restating it; if they are different rules, add the line "${b.r.id}: distinct from ${a.id}: <why>" under either table`, b.r.id);
+    const also = others.length ? ` (also like ${others.join(', ')})` : '';
+    const all = matches.map((m) => m.a.id).join(', ');
+    add('near-duplicate', b.r.file, b.r.line, `shares ${Math.round(jaccard * 100)}% of its words with ${a.id} at ${a.file}:${a.line}${also}; if they state one rule, pick its home and make the other rows cite the home's ID instead of restating it; if they are different rules, add the line "${b.r.id}: distinct from ${all}: <why>" under a table in either area`, b.r.id);
   }
 
   if (!srs.readme) {

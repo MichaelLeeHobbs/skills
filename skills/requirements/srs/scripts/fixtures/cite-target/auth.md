@@ -35,6 +35,8 @@ AUTH-USR-04: source: discovered while building the sign-in screen.
 | AUTH-TOK-05 | The system shall reject expired tokens as in AUTH-TOK-06. | P2 | Test | Proposed |
 | AUTH-TOK-06 | The system shall reject expired tokens. | P2 | Test | Rejected |
 | AUTH-TOK-07 | The system shall sign tokens per `ISO-IEC-27001` and log them under AUTH-TOK-07. | P3 | Inspection | Proposed |
+| AUTH-TOK-09 | The system shall apply the lockout in AUTH-USR-02 to service accounts. | P2 | Test | Accepted |
 | AUTH-TOK-08 | The system shall accept tokens listed in AUTH-OLD-01. | P3 | Test | Rejected |
 
+AUTH-TOK-09: source: Accepted text is frozen, so citing a superseded rule follows the chain to AUTH-USR-03.
 AUTH-TOK-08: source: a Rejected row's citations are not checked; its own text is history.

@@ -95,9 +95,12 @@ No wall of text. The whole reply fits on one screen, about 15 lines, in this ord
    settings path, a link). Leave the heading out if there is nothing.
 4. **Couldn't verify:** one line each, with why. Leave it out if there is nothing.
 5. **Tidied:** one line listing the tickets moved and sessions wound down.
-6. **State:** exactly one of `Done, safe to archive` (nothing open, running or uncommitted, no claim
-   held), `Waiting on you` (what), `Waiting on something else` (what, and what happens when it finishes),
-   or `In progress` (what is next).
+6. **State:** one plain sentence led by one emoji, naming the thing itself rather than a fixed label
+   ("⏳ **Waiting on CI for PR 46.** ...", not "Waiting on something else: CI on PR 46"):
+   🟢 **Done, safe to archive.** (nothing open, running or uncommitted, no claim held),
+   🔵 **In progress:** what is next, ⏳ **Waiting on <the named thing>**, and what happens when it
+   finishes, or 🟠 **Waiting on you:** what. Only "Waiting on you" gets 🟠, so it stands out; a
+   **Needs you** line also starts with 🟠.
 
 Leave out how you checked things, unless the user asks.
 
@@ -106,5 +109,5 @@ Leave out how you checked things, unless the user asks.
 Before sending, go through the report line by line. Every "done", "merged", "deployed" or "released"
 must point to a check made in this run (step 2 or 3), not to memory or an earlier message. A line without
 one moves to **Couldn't verify**. Run the [tracker verbs check](../../engineering/tracker-verbs/SKILL.md#check)
-for the ticket writes. `Done, safe to archive` is a failure if any ticket from step 1, read back, still
+for the ticket writes. 🟢 **Done, safe to archive** is a failure if any ticket from step 1, read back, still
 carries this session's claim, or if a `search` for the claim still returns one.

@@ -22,10 +22,10 @@ needs must be in its brief.
    down to the lines it needs.
 8. **Contradictions:** if the brief contradicts an owning project skill (the wrong reference pattern, say),
    report it and do not build that part around it.
-9. **Context:** when its working context grows large, stop at a clean point, commit, and return a
-   handoff: what is done, what is left, the exact next files.
-10. **What to return:** what changed, exactly what it ran (each test, lint and typecheck command and its
-    package, with the result), what it could not do, and anything that broke a convention or the brief.
+9. **What to return:** what changed, exactly what it ran (each test, lint and typecheck command and its
+   package, with the result), what it could not do, and anything that broke a convention or the brief.
+   A builder that stops part-way commits first and adds a handoff: what is done, what is left, the exact
+   next files.
 
 If your agent lets you pick a model per worker, mechanical slices (lint fixes, renames, baseline work) can
 run on a cheaper one; design-heavy slices and reviewers stay on the main one unless the brief says

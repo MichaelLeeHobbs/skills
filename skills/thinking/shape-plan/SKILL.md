@@ -79,6 +79,7 @@ Loop until:
 
 - every decision has an answer (the user's, or an accepted default);
 - each slice has a clear owner area, so slices in the same wave do not touch the same files;
+- each slice is small enough for one builder to finish in about 80 tool calls; split anything bigger;
 - you have re-checked against the code the key facts the plan relies on;
 - a plan with a screen has a **sign-off list** the user agrees to: the tasks they will do by hand to
   accept it, in their words, with click counts where they matter. Technical goals ("safe by

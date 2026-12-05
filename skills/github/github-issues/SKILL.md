@@ -3,9 +3,9 @@ name: github-issues
 description: >-
   The GitHub layer for the shared tracker verbs: maps the ticket verbs (search, read, file, edit,
   comment, label, unlabel, assign, claim, release, link, nest, start, close, reopen, tie) and the change
-  verbs (search-changes, read-change, open-change, merge-change) onto the gh command-line tool, with
-  labels (not GitHub Projects) carrying status so it works in any repository with no setup beyond three
-  labels. Use when a skill such as open-card, triage-card, shape-plan, run-plan, find-work, merge-my-prs
+  verbs (search-changes, read-change, open-change, comment-change, merge-change) onto the gh
+  command-line tool, with labels (not GitHub Projects) carrying status so it works in any repository
+  with no setup beyond three labels. Use when a skill such as open-card, triage-card, shape-plan, run-plan, find-work, land-pr
   or where-we-stand does a ticket or pull request step on GitHub. NOT for reviewing a pull request's
   code, Actions, or GitHub Projects boards.
 ---
@@ -102,9 +102,10 @@ Pull requests, on the same repository rules as above. `gh pr list` also defaults
 
 | Verb | Command | Read back |
 | --- | --- | --- |
-| `search-changes` | `gh pr list --state open --author @me --json number,title,headRefName,baseRefName,isDraft,createdAt,url --limit 100` (or `--search`, `--base`, `--head`) | The output is the result |
+| `search-changes` | `gh pr list --state open --author @me --json number,title,headRefName,baseRefName,isDraft,createdAt,url --limit 100` (`--author <login>` for a teammate's; or `--search`, `--base`, `--head`) | The output is the result |
 | `read-change` | `gh pr view <n> --json number,title,body,state,isDraft,author,headRefName,headRefOid,baseRefName,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,closingIssuesReferences,commits,url`, and `gh pr diff <n>`. `mergeable` CONFLICTING means it conflicts; UNKNOWN means GitHub has not computed it yet, so read again, never read it as no conflict. How far behind: `gh api repos/{owner}/{repo}/compare/<baseRefName>...<headRefOid> --jq .behind_by`. Each check in `statusCheckRollup` has its own status, result and completion time | Nothing to check |
 | `open-change` | `gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>` | `read-change`: `state` OPEN, `body` |
+| `comment-change` | `gh pr comment <n> --body-file <file>` | `gh pr view <n> --json comments` shows it |
 | `merge-change` | `gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed` for the allowed ways (the project's rules pick among them), then `gh pr merge <n> --merge` (or `--squash`, `--rebase`) `--match-head-commit <headRefOid from the read>`. Only when `isDraft` is false and every check has completed: with checks still running, `gh pr merge` arms auto-merge instead, and on a merge-queue base it queues. Never `--admin`, and `--auto` only when the user asks for it | `read-change`: `state` MERGED; `gh pr view <n> --json mergeCommit`, then `git fetch` and `git merge-base --is-ancestor <oid> origin/<default branch>`. Not MERGED: `gh pr merge <n> --disable-auto` and report it |
 
 A stacked pull request (its base is another pull request's head branch) is retargeted to the merged

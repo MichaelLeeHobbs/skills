@@ -39,7 +39,7 @@
       "name": "mlh-engineering",
       "source": "./",
       "strict": false,
-      "description": "Day-to-day engineering: find, triage, file and build tickets from a plan, batched builds, merging your PRs, CVE sweeps, deep code review, writing tests, shared tracker verbs.",
+      "description": "Day-to-day engineering: find, triage, file and build tickets from a plan, batched builds, landing teammates' PRs, CVE sweeps, deep code review, writing tests, shared tracker verbs.",
       "license": "MIT",
       "skills": ["./skills/engineering"]
     },

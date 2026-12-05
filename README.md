@@ -99,8 +99,8 @@ Writing and reviewing code.
 | `open-card` | File one small ticket a fresh session can build from alone. Checks the claim in code at a pinned revision, looks for duplicates, stops at a size gate, and writes a one-slice run brief into the description before labelling it `plan-ready`. |
 | `run-plan` | Build a `plan-ready` ticket or epic from its run brief: claims the tickets, builds the slices wave by wave (in parallel where your agent can), keeps the tickets and brief true, one review and one test run, and stops at open pull requests. |
 | `find-work` | List what to work on next from the project's tracker on one screen: Easy (checked against the code), Quick questions, Risky, Plan it and Close these, numbered so you pick by number. Read-only until you pick. |
-| `merge-my-prs` | Go through your own open pull requests one at a time, in dependency order, with a risk rating for each, and merge only on your answer for that one. |
-| `tracker-verbs` | The shared verb list (search, read, file, label, claim, link, close and the rest, plus pull request verbs: search, read, open, merge) that every ticket and pull request step here is written in, with what each verb must guarantee and how to check it. A tracker layer maps the verbs onto one tracker. |
+| `land-pr` | Land a teammate's pull request: one adversarial review, minor findings fixed on its branch with tests, updated with the base, checks green, merged and deployed where that is the route, ticket moved. Checks the pull request's diagnosis and history, not only its diff, and flags a wrong root cause to you; major rework goes back to the author. |
+| `tracker-verbs` | The shared verb list (search, read, file, label, claim, link, close and the rest, plus pull request verbs: search, read, open, comment, merge) that every ticket and pull request step here is written in, with what each verb must guarantee and how to check it. A tracker layer maps the verbs onto one tracker. |
 
 ### clean-code
 

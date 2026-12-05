@@ -3,10 +3,11 @@ name: tracker-verbs
 description: >-
   The shared list of issue-tracker verbs (search, read, file, edit, comment, label, unlabel, assign,
   claim, release, link, nest, start, close, reopen, tie) and code-host change verbs (search-changes,
-  read-change, open-change, merge-change) that other skills write their ticket and pull request steps
-  in, and what a layer must provide for each. Read it when a skill says to do a step "with the tracker verbs", or when writing a
-  layer that maps the verbs onto a tracker (GitHub Issues, Jira, Linear, a project's own board). NOT a
-  task on its own: it files and changes nothing until another skill asks.
+  read-change, open-change, comment-change, merge-change) that other skills write their ticket and pull
+  request steps in, and what a layer must provide for each. Read it when a skill says to do a step "with
+  the tracker verbs", or when writing a layer that maps the verbs onto a tracker (GitHub Issues, Jira,
+  Linear, a project's own board). NOT a task on its own: it files and changes nothing until another
+  skill asks.
 ---
 
 # Tracker verbs
@@ -58,7 +59,7 @@ Never skip a verb because no layer covers it. A step that cannot be done is repo
 
 ## Change verbs
 
-A change is a pull request (or merge request) on the code host. Some skills list, read, open or merge
+A change is a pull request (or merge request) on the code host. Some skills list, read, open, comment on or merge
 them; the same layer, or the code host's own layer, maps these.
 
 | Verb | Does | Done when (read back) |
@@ -66,11 +67,14 @@ them; the same layer, or the code host's own layer, maps these.
 | `search-changes <query>` | List changes by author, repository, state or branch | You hold the list with each change's number, title, source and target branch, and state |
 | `read-change <change>` | Get one change: title, body, state, source and target branch, author, approvals, checks and their age, whether it conflicts or is behind its target, its commits and diff, and the tickets it closes | Nothing to check; it writes nothing |
 | `open-change` | Open a change from a pushed branch to its target, with a title and body (the body carries `tie`) | `read-change` shows it open with that body |
+| `comment-change <change>` | Add a general comment to a change | The comment shows in `read-change` |
 | `merge-change <change>` | Merge an open, non-draft change the user said to merge, in the repository's allowed way, only at the head commit that was read, and only when every check has finished. Refuse when its target is another change's branch that has already merged (it would land in a dead branch): retarget it to the base first | `read-change` shows it merged, and its merge commit is an ancestor of the branch the work is meant for (normally the repository's base) |
 
 Merging is never implied. Each `merge-change` needs the user's go-ahead for that change; a yes for one is
-not a yes for the next. Read it again right before merging: a change that merged, closed or moved since
-you read it is read and offered again, not merged.
+not a yes for the next. A request that names the changes to land ("land #42", "review and merge
+Jason's PRs", or any request land-pr handles) is the go-ahead for each change it names. Read it again
+right before merging: a change that merged or closed since you read it is not merged, and one whose head
+moved is read and offered again (or, under land-pr, its new commits are reviewed first), not merged as is.
 
 ## Status labels
 

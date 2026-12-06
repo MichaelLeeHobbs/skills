@@ -7,9 +7,9 @@ Read this before adding or editing a skill. It applies to humans and to agents.
 A skill is prose an agent follows. Some skills also ship a small script for a job prose does badly
 (parsing a table, counting IDs), under the strict terms of [rule 1](#1-scripts-only-under-scripts-node-built-ins-only-tested).
 
-Topics vary on purpose. A skill for scaffolding a Mirth plugin sits next to one for writing a postmortem
-because both are useful. Do not look for a unifying theme, and do not reject a good skill for lacking
-one.
+Topics vary on purpose. A skill for reverse-engineering a web page sits next to one for writing a
+postmortem because both are useful. Do not look for a unifying theme, and do not reject a good skill for
+lacking one.
 
 What does get rejected: anything that only makes sense inside one company, one codebase, or one machine.
 If a stranger cannot use it, it belongs in your own dotfiles.

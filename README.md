@@ -41,7 +41,7 @@ claude plugin install mlh-engineering@michaelleehobbs
 ```
 
 Each plugin is named `mlh-<group>`: `mlh-agent-workflow`, `mlh-clean-code`, `mlh-clean-room`,
-`mlh-domains`, `mlh-engineering`, `mlh-github`, `mlh-operations`, `mlh-requirements` and
+`mlh-engineering`, `mlh-github`, `mlh-operations`, `mlh-requirements` and
 `mlh-thinking`. Plugin skills are namespaced by plugin, so `triage-card` runs as
 `/mlh-engineering:triage-card`. To take new commits, run `claude plugin marketplace update michaelleehobbs`,
 then `claude plugin update mlh-<group>@michaelleehobbs`, or turn on auto-update for the marketplace in
@@ -175,14 +175,17 @@ Specifying a system you can observe but must not copy.
 |---|---|
 | `ui-feature-spec` | Reverse-engineer a live web page into a build-ready spec by operating it: scrolling, clicking, breaking forms on purpose, exercising every variant, reading the network. Captures behaviour exactly and describes appearance by intent rather than copying values. Needs browser control. |
 
-### domains
+### Open Integration Engine and Mirth Connect
 
-Tied to one technology. Useful only if you use that thing.
+The OIE channel code review and plugin development skills live in their own repo,
+[MichaelLeeHobbs/oie-agent-skills](https://github.com/MichaelLeeHobbs/oie-agent-skills).
+If you installed `mlh-domains@michaelleehobbs` (or the older `domains@michaelleehobbs`), replace it:
 
-| Skill | What it does |
-|---|---|
-| `oie-plugin-development` | Scaffold and build a plugin for Open Integration Engine or Mirth Connect. Maven layout, `plugin.xml`, server and admin-GUI classes, connectors, migrations, packaging and signing. Nine reference docs. |
-| `oie-channel-code-review` | Review channel and code-template JavaScript before it deploys. The Rhino block-scoping trap that costs people days, E4X fields that are empty rather than null, scope-map leaks, and PHI heading for the logs. |
+```bash
+claude plugin uninstall mlh-domains@michaelleehobbs
+claude plugin marketplace add MichaelLeeHobbs/oie-agent-skills
+claude plugin install mlh-oie@oie-agent-skills
+```
 
 ## The rules
 

@@ -20,12 +20,11 @@ npx skills add MichaelLeeHobbs/skills --skill write-tests
 | `clean-room/` | Specifying a system you can observe but must not copy. Reverse-engineering by operating the thing, capturing behaviour without transcribing implementation. |
 | `requirements/` | Keeping a Software Requirements Specification in the repo: writing it, challenging it, proving it. |
 | `github/` | Tracker layers. Map the shared `tracker-verbs` (in `engineering/`) onto one tracker, so ticket skills run there unchanged. |
-| `domains/` | Tied to one technology or ecosystem. Useful only if you use that thing, and clearly labelled so. |
 
 Add an area when three skills want it, or when one skill names a mode of work no existing area covers.
 `clean-room/` is the second case: specifying from observation, without copying implementation, is a
 different job from anything in `engineering/`. `clean-code/` is the first case: three skills (reinvention,
 comments, docs) that tend an existing codebase rather than write new code. `github/` is an exception: each
-area installs as one plugin, so in `domains/` this layer would bring unrelated skills with it.
+area installs as one plugin, so a tracker layer kept with unrelated skills would bring them with it.
 
 Required shape and the rules every skill follows: [../AGENTS.md](../AGENTS.md).

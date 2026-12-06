@@ -28,14 +28,6 @@
       "skills": ["./skills/clean-room"]
     },
     {
-      "name": "mlh-domains",
-      "source": "./",
-      "strict": false,
-      "description": "Open Integration Engine and Mirth Connect: channel code review and plugin development.",
-      "license": "MIT",
-      "skills": ["./skills/domains"]
-    },
-    {
       "name": "mlh-engineering",
       "source": "./",
       "strict": false,

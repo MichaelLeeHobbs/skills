@@ -1,0 +1,1 @@
+{"wireMagic":"pb3","events":[{"tStartMs":0,"dDurationMs":1000,"id":1,"wpWinPosId":1},{"tStartMs":1200,"dDurationMs":2000,"segs":[{"utf8":"Welcome to"},{"utf8":" the talk."}]},{"tStartMs":3500,"dDurationMs":2000,"segs":[{"utf8":"\n"}]},{"tStartMs":65000,"dDurationMs":2000,"segs":[{"utf8":"Today we cover\ncaptions."}]}]}

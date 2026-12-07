@@ -1,3 +1,0 @@
-sample
-{"t":"want","candidate":"K1","term":"exam","exclude":[]}
-{"t":"want","candidate":"K1","term":"exam","exclude":["x"]}

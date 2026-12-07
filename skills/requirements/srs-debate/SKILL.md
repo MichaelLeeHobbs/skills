@@ -7,7 +7,7 @@ description: >-
   requirement ID with proposed rewrites and decisions with defaults. Use for "debate the SRS", "poke
   holes in the auth requirements", "is this spec buildable", "review interfaces/connector.md".
   Read-only until the developer approves. NOT for writing new requirements (srs) or checking code
-  against them (srs-verify), and not for debating a ticket or design (debate-plan).
+  against them (srs-verify), and not for debating a ticket or design.
 ---
 
 # SRS debate

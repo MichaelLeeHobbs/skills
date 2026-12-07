@@ -7,17 +7,9 @@
       "name": "mlh-agent-workflow",
       "source": "./",
       "strict": false,
-      "description": "Improve agent work and agent instructions: scored hill-climb loops, tighter context files, session status checks.",
+      "description": "Improve agent work and agent instructions: scored hill-climb loops and tighter context files.",
       "license": "MIT",
       "skills": ["./skills/agent-workflow"]
-    },
-    {
-      "name": "mlh-clean-code",
-      "source": "./",
-      "strict": false,
-      "description": "Find and prove codebase rot: reinvented helpers, dead code and CSS, drift, stale TODOs and comments.",
-      "license": "MIT",
-      "skills": ["./skills/clean-code"]
     },
     {
       "name": "mlh-clean-room",
@@ -28,20 +20,12 @@
       "skills": ["./skills/clean-room"]
     },
     {
-      "name": "mlh-engineering",
+      "name": "mlh-media",
       "source": "./",
       "strict": false,
-      "description": "Day-to-day engineering: find, triage, file and build tickets from a plan, batched builds, landing teammates' PRs, CVE sweeps, deep code review, writing tests, shared tracker verbs.",
+      "description": "Get usable text out of media: YouTube transcripts.",
       "license": "MIT",
-      "skills": ["./skills/engineering"]
-    },
-    {
-      "name": "mlh-github",
-      "source": "./",
-      "strict": false,
-      "description": "GitHub layer: maps the shared ticket and pull request verbs onto gh, with labels for status.",
-      "license": "MIT",
-      "skills": ["./skills/github"]
+      "skills": ["./skills/media"]
     },
     {
       "name": "mlh-operations",
@@ -58,14 +42,6 @@
       "description": "Keep a Software Requirements Specification as the contract agents build toward: write it, debate it, verify it.",
       "license": "MIT",
       "skills": ["./skills/requirements"]
-    },
-    {
-      "name": "mlh-thinking",
-      "source": "./",
-      "strict": false,
-      "description": "Reaching a decision: brainstorm, steelman, debate a plan with a panel, shape a plan into tickets.",
-      "license": "MIT",
-      "skills": ["./skills/thinking"]
     }
   ]
 }

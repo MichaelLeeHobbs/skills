@@ -1,2 +1,0 @@
-adapt --format eslint
-{"src/a.ts":{"no-console":{"count":0}}}

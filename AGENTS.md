@@ -58,8 +58,7 @@ Say what capability you need, not which product provides it. "If you can run wor
 "spawn subagents".
 
 One exception: a literal token that other sessions or tools match on keeps its exact text, even when it
-names a product. Renaming it would orphan every record already written with it. The only one today is
-the `claude-session:` claim marker in `github-issues`.
+names a product. Renaming it would orphan every record already written with it.
 
 ### 3. Degrade gracefully
 
@@ -93,7 +92,7 @@ Two fields are required:
 
 ```yaml
 ---
-name: write-tests
+name: postmortem
 description: >-
   What it does, then when to use it, then when not to.
 ---

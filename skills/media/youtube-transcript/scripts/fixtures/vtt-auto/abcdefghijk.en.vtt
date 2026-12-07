@@ -1,0 +1,20 @@
+WEBVTT
+Kind: captions
+Language: en
+
+NOTE
+This block is a comment and is skipped.
+
+1
+00:00:01.000 --> 00:00:03.000 align:start position:0%
+so<00:00:01.500><c> today</c><00:00:02.000><c> we</c>
+
+00:00:03.000 --> 00:00:03.010 align:start position:0%
+so today we
+
+intro-cue
+00:00:03.010 --> 00:00:05.000 align:start position:0%
+talk about Q&amp;A &lt;tags&gt;
+
+01:02:03.500 --> 01:02:05.000
+the end

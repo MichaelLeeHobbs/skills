@@ -104,6 +104,7 @@ Directing the agent itself.
 |---|---|
 | `optimize-agent-instructions` | Audit and tighten any file that instructs an agent: a context file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`), a skill, a command, a subagent definition. Sizes the cut by when the file loads, strips rationale that does not change behavior, and catches a description too vague to ever fire. |
 | `hill-climb` | Improve something fuzzy (a screen, a prompt, generated code) as a scored loop. Freezes a metric or a judge rubric with anchors, measures the judge's noise floor, then keeps one change per round only if the score beats the noise. Blind judges, guardrails, and a gaming check. |
+| `harden-small-library` | Drive a small, narrow JavaScript or TypeScript library toward near-perfect before a major or final release. Repeats a full round (fresh-eyes code review, property-based fuzzing, type-level tests, mutation testing, a docs check, a packaging check) until one finds no bugs. Every bug claim needs a failing test, and a part that could not run, or ran over nothing, does not count as passed. Warns before starting on a codebase too large for the loop to end. |
 
 ### clean-room
 

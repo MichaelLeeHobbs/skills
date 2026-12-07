@@ -7,7 +7,7 @@
       "name": "mlh-agent-workflow",
       "source": "./",
       "strict": false,
-      "description": "Improve agent work and agent instructions: scored hill-climb loops and tighter context files.",
+      "description": "Improve agent work and agent instructions: scored hill-climb loops, review rounds that harden a small library, and tighter context files.",
       "license": "MIT",
       "skills": ["./skills/agent-workflow"]
     },

@@ -1,0 +1,52 @@
+{
+  "who": "You pay for a hosted AI model every month. A shop has offered you a computer, and you want to know whether buying it would save you money. You know how you use AI, but you have never counted a token.",
+  "goals": [
+    {
+      "id": "computer",
+      "say": "Set it up for the computer you were offered: an Alder Studio with 128 GB of memory. The shop wants $3,900 for it.",
+      "expect": [
+        "3[, ]?900"
+      ]
+    },
+    {
+      "id": "usage",
+      "say": "Tell it how you use AI: you summarise documents at work, about twice as much as a typical person does.",
+      "expect": [
+        "600[, ]?000|600 ?k|0\\.6 ?(m|million)"
+      ]
+    },
+    {
+      "id": "hosted",
+      "say": "Tell it what you pay for today, which is Nimbus Max.",
+      "expect": [
+        "Nimbus Max"
+      ]
+    },
+    {
+      "id": "model",
+      "say": "Find the best model this computer could run, and choose it.",
+      "expect": [
+        "Condor 120B"
+      ]
+    },
+    {
+      "id": "power",
+      "say": "Your electricity costs 31 cents per kWh. Make it use that.",
+      "expect": [
+        "0?\\.31|31 ?(c|¢)"
+      ]
+    },
+    {
+      "id": "answer",
+      "say": "Find out how long the computer takes to pay for itself, and how much money you would have saved or lost after four years.",
+      "expect": [
+        "2\\.[78]|2 years?,? (and )?(9|10)|33 months|1,?00[6-9]"
+      ]
+    },
+    {
+      "id": "share",
+      "say": "Send the result to a friend so they see the same thing.",
+      "expect": []
+    }
+  ]
+}

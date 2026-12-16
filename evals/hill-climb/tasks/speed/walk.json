@@ -1,0 +1,43 @@
+{
+  "who": "You are about to spend real money on a computer to run AI at home. You have read numbers like \"34 tokens a second\" and they mean nothing to you. You want to feel it.",
+  "goals": [
+    {
+      "id": "setup",
+      "say": "Set it up for a Birch Laptop 32 running the Osprey 35B Lite model.",
+      "expect": [
+        "Birch Laptop 32",
+        "Osprey 35B Lite"
+      ]
+    },
+    {
+      "id": "compress",
+      "say": "A friend told you to always use 8-bit. Find out whether that would work for you, then leave it on something that does.",
+      "expect": []
+    },
+    {
+      "id": "watch",
+      "say": "Get it to summarise a long report for you, and watch how it feels.",
+      "expect": []
+    },
+    {
+      "id": "race",
+      "say": "Put it next to the same model on a Cedar Card 24 and run both at the same time.",
+      "expect": [
+        "Cedar Card 24",
+        "Birch Laptop 32"
+      ]
+    },
+    {
+      "id": "numbers",
+      "say": "Find out how many tokens a second each one writes, and whether those numbers were measured or estimated.",
+      "expect": [
+        "estimat"
+      ]
+    },
+    {
+      "id": "own",
+      "say": "Now ask a question of your own instead, and watch the answer.",
+      "expect": []
+    }
+  ]
+}

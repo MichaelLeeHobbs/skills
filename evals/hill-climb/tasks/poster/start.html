@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marketwall season poster</title>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: #eee8dc; color: #222; }
+  [hidden] { display: none !important; }
+  .app { display: grid; gap: 16px; padding: 16px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 900px) {
+    .app { grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
+    .panel { grid-column: 1; grid-row: 1; }
+    #stage { grid-column: 2; grid-row: 1; position: sticky; top: 16px; }
+  }
+  .panel { background: #fff; border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; box-sizing: border-box; }
+  .panel h1 { font-size: 22px; margin: 0; }
+  .panel label { display: grid; gap: 4px; }
+  select, input[type=date], input[type=number] { font: inherit; font-size: 16px; padding: 8px; width: 100%; box-sizing: border-box; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  fieldset { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin: 0; display: grid; gap: 8px; }
+  legend { padding: 0 4px; font-weight: 600; }
+  .bulk { display: flex; gap: 8px; flex-wrap: wrap; }
+  .list { display: grid; gap: 4px; max-height: 300px; overflow: auto; }
+  .chk { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+  .chk small { color: #666; }
+  .chk em { color: #999; font-style: normal; font-size: 12px; }
+  .chk.off { opacity: .5; }
+  .custom { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .custom label { display: grid; gap: 4px; }
+  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #bbb; background: #f7f7f7; cursor: pointer; }
+  .primary { background: #2f7d3a; color: #fff; border-color: #2f7d3a; font-weight: 600; }
+  button:focus-visible, input:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
+  .msg { color: #a33; margin: 0; min-height: 1em; }
+  .hint { color: #666; margin: 0; font-size: 13px; }
+
+  /* Preview */
+  #stage { min-width: 0; }
+  #poster {
+    container-type: inline-size;
+    background: #fffdf7;
+    width: min(100%, calc(72vh * var(--ratio, 0.7727)));
+    aspect-ratio: var(--ratio, 0.7727);
+    margin: 0 auto;
+    box-shadow: 0 2px 12px rgba(0,0,0,.2);
+    overflow: hidden;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .sheet {
+    box-sizing: border-box; height: 100%; padding: 5cqw; display: flex; flex-direction: column; gap: 2.5cqw;
+    font-size: 2.2cqw; line-height: 1.25; color: #1d2b1f;
+  }
+  .brand { font-size: 9cqw; font-weight: 800; letter-spacing: -.2cqw; line-height: 1; }
+  .sub { font-size: 2.8cqw; margin-top: .6cqw; }
+  .asof { font-size: 2cqw; color: #55614f; margin-top: .4cqw; }
+  .sheet h2 { font-size: 2.2cqw; margin: 0 0 1.2cqw; text-transform: uppercase; letter-spacing: .15cqw; color: #2f7d3a; }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 4cqw; }
+  .top ul { list-style: none; margin: 0; padding: 0; }
+  .top li { margin: 0 0 1.2cqw; font-size: 1.9cqw; }
+  .top small { color: #55614f; }
+  .tag { font-size: 1.5cqw; background: #2f7d3a; color: #fff; padding: .1em .5em; border-radius: 1em; }
+  .year { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .mhead { position: relative; height: 2.2cqw; margin-left: 29.5cqw; font-size: 1.6cqw; color: #55614f; }
+  .mhead span { position: absolute; top: 0; }
+  .rows { flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; gap: .5cqw; }
+  .row { display: grid; grid-template-columns: 28cqw 1fr; gap: 1.5cqw; align-items: stretch; min-height: 0; }
+  .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: center; font-size: 1.9cqw; }
+  .bar { position: relative; display: grid; grid-template-columns: repeat(52, 1fr); gap: .08cqw; min-height: 1.6cqw; }
+  .bar span { background: #e6e1d4; }
+  .bar span.in { background: #9cc98f; }
+  .bar span.pk { background: #2f7d3a; }
+  .mark { position: absolute; top: -.4cqw; bottom: -.4cqw; width: .35cqw; background: #c0392b; transform: translateX(-50%); }
+  .legend { font-size: 1.6cqw; display: flex; gap: 2cqw; align-items: center; flex-wrap: wrap; margin-top: 1.5cqw; }
+  .sw { display: inline-block; width: 2.4cqw; height: 1.4cqw; background: #e6e1d4; vertical-align: middle; margin-right: .6cqw; position: relative; }
+  .sw.in { background: #9cc98f; }
+  .sw.pk { background: #2f7d3a; }
+  .sw.mk { background: #c0392b; width: .35cqw; }
+  .foot { font-size: 1.6cqw; color: #55614f; }
+
+  @media print {
+    html, body { background: #fff; }
+    .panel { display: none !important; }
+    .app { display: block; padding: 0; margin: 0; }
+    #stage { position: static; }
+    #poster { width: 100vw !important; height: 100vh !important; aspect-ratio: auto !important; box-shadow: none; margin: 0; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+<style id="pagestyle">@page { size: 215.9mm 279.4mm; margin: 0; }</style>
+</head>
+<body>
+<div class="app">
+  <section id="stage" aria-label="Poster preview">
+    <div id="poster"></div>
+  </section>
+
+  <section class="panel" aria-label="Poster settings">
+    <h1>Marketwall</h1>
+
+    <label>Region
+      <select id="region"></select>
+    </label>
+
+    <label>Show the season as of
+      <input type="date" id="asof">
+    </label>
+
+    <fieldset>
+      <legend>Produce</legend>
+      <div class="bulk">
+        <button type="button" id="all">Select all</button>
+        <button type="button" id="none">Clear</button>
+      </div>
+      <div id="list" class="list"></div>
+    </fieldset>
+
+    <label>Paper
+      <select id="size">
+        <option value="letter">Letter (8.5 × 11 in)</option>
+        <option value="tabloid">Tabloid (11 × 17 in)</option>
+        <option value="a4">A4 (21 × 29.7 cm)</option>
+        <option value="a3">A3 (29.7 × 42 cm)</option>
+        <option value="a2">A2 (42 × 59.4 cm)</option>
+        <option value="custom">Custom size</option>
+      </select>
+    </label>
+
+    <div id="customrow" class="custom" hidden>
+      <label>Width
+        <input type="number" id="cw" min="0" step="any" value="11">
+      </label>
+      <label>Height
+        <input type="number" id="ch" min="0" step="any" value="17">
+      </label>
+      <label>Unit
+        <select id="cu">
+          <option value="in">inches</option>
+          <option value="cm">centimetres</option>
+        </select>
+      </label>
+    </div>
+
+    <label>Orientation
+      <select id="orient">
+        <option value="portrait">Portrait</option>
+        <option value="landscape">Landscape</option>
+      </select>
+    </label>
+
+    <p id="msg" class="msg" role="status"></p>
+    <p class="hint">Printing gives the poster alone on the paper, at the size chosen.</p>
+    <button type="button" id="print" class="primary">Print poster</button>
+  </section>
+</div>
+
+<script>
+(function () {
+  const REGIONS = ['Coast Valley', 'Northern Lakes', 'Southern Plains'];
+  const DATA = [
+    { name: 'Asparagus', kind: 'vegetable', seasons: { 'Coast Valley': '9, 12-18, 23', 'Northern Lakes': '17, 19-23, 26', 'Southern Plains': '8, 10-14, 18' } },
+    { name: 'Strawberries', kind: 'fruit', seasons: { 'Coast Valley': '10, 15-24, 40', 'Northern Lakes': '22, 24-26, 29', 'Southern Plains': '8, 11-16, 21' } },
+    { name: 'Cherries', kind: 'fruit', seasons: { 'Coast Valley': '18, 20-24, 27', 'Northern Lakes': '26, 27-29, 32', 'Southern Plains': '18, 20-22, 24' } },
+    { name: 'Apricots', kind: 'fruit', seasons: { 'Coast Valley': '19, 21-26, 29', 'Northern Lakes': 'none', 'Southern Plains': '20, 22-24, 27' } },
+    { name: 'Blueberries', kind: 'fruit', seasons: { 'Coast Valley': '17, 20-27, 33', 'Northern Lakes': '27, 29-33, 37', 'Southern Plains': '19, 21-25, 29' } },
+    { name: 'Peaches', kind: 'fruit', seasons: { 'Coast Valley': '20, 25-34, 39', 'Northern Lakes': '29, 31-34, 37', 'Southern Plains': '19, 23-30, 34' } },
+    { name: 'Sweet corn', kind: 'vegetable', seasons: { 'Coast Valley': '22, 26-36, 42', 'Northern Lakes': '28, 31-36, 40', 'Southern Plains': '20, 23-28, 34' } },
+    { name: 'Tomatoes', kind: 'vegetable', seasons: { 'Coast Valley': '22, 28-39, 46', 'Northern Lakes': '28, 32-37, 41', 'Southern Plains': '19, 22-28, 44' } },
+    { name: 'Peppers', kind: 'vegetable', seasons: { 'Coast Valley': '24, 30-40, 47', 'Northern Lakes': '30, 33-37, 41', 'Southern Plains': '21, 25-40, 46' } },
+    { name: 'Melons', kind: 'fruit', seasons: { 'Coast Valley': '23, 27-36, 41', 'Northern Lakes': '31, 33-36, 38', 'Southern Plains': '21, 24-31, 36' } },
+    { name: 'Grapes', kind: 'fruit', seasons: { 'Coast Valley': '27, 33-42, 48', 'Northern Lakes': '35, 37-40, 42', 'Southern Plains': '27, 30-34, 37' } },
+    { name: 'Pears', kind: 'fruit', seasons: { 'Coast Valley': '29, 33-42, 50', 'Northern Lakes': '34, 37-41, 45', 'Southern Plains': '31, 33-37, 41' } },
+    { name: 'Apples', kind: 'fruit', seasons: { 'Coast Valley': '30, 35-44, 52', 'Northern Lakes': '33, 37-43, 48', 'Southern Plains': '31, 34-40, 45' } },
+    { name: 'Pumpkins', kind: 'vegetable', seasons: { 'Coast Valley': '37, 40-43, 47', 'Northern Lakes': '37, 39-43, 45', 'Southern Plains': '37, 39-43, 46' } },
+    { name: 'Pomegranates', kind: 'fruit', seasons: { 'Coast Valley': '38, 41-46, 50', 'Northern Lakes': 'none', 'Southern Plains': '39, 41-45, 48' } },
+    { name: 'Brussels sprouts', kind: 'vegetable', seasons: { 'Coast Valley': '36, 42-52, 52', 'Northern Lakes': '37, 41-46, 49', 'Southern Plains': '42, 46-52, 52' } }
+  ];
+  const SIZES = {
+    letter: { w: 8.5, h: 11, unit: 'in' },
+    tabloid: { w: 11, h: 17, unit: 'in' },
+    a4: { w: 21, h: 29.7, unit: 'cm' },
+    a3: { w: 29.7, h: 42, unit: 'cm' },
+    a2: { w: 42, h: 59.4, unit: 'cm' }
+  };
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+
+  // ---- Season maths: weeks are 1..52 ----
+  function parseSeason(s) {
+    if (!s || s.trim().toLowerCase() === 'none') return null;
+    const parts = s.split(',').map(x => x.trim());
+    const first = Number(parts[0]);
+    const last = Number(parts[parts.length - 1]);
+    const peaks = parts.slice(1, -1).map(r => {
+      const bits = r.split('-').map(Number);
+      return [bits[0], isNaN(bits[1]) ? bits[0] : bits[1]];
+    });
+    return { first, last, peaks };
+  }
+  const inRange = (w, a, b) => (a <= b ? (w >= a && w <= b) : (w >= a || w <= b));
+  const inSeason = (se, w) => inRange(w, se.first, se.last);
+  const isPeak = (se, w) => se.peaks.some(([a, b]) => inRange(w, a, b));
+  const untilStart = (se, w) => (se.first - w + 52) % 52;
+  const weeksLeft = (se, w) => (se.last - w + 52) % 52;
+
+  // ---- Dates for the chosen year ----
+  let asOf = new Date();
+  let YEAR = asOf.getFullYear();
+  const dayOf = (w, off) => new Date(YEAR, 0, 1 + (w - 1) * 7 + (off || 0));
+  const fmt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const weekRange = (a, b) => fmt(dayOf(a)) + ' – ' + fmt(dayOf(b, 6));
+  function weekNow(d) {
+    const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 86400000);
+    return Math.min(52, Math.floor(days / 7) + 1);
+  }
+  const toInputDate = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  // ---- State ----
+  const state = { region: REGIONS[0], picked: new Set(DATA.map(d => d.name)) };
+
+  // ---- Controls ----
+  REGIONS.forEach(r => $('region').add(new Option(r, r)));
+  $('asof').value = toInputDate(new Date());
+  $('list').innerHTML = DATA.map(d =>
+    '<label class="chk"><input type="checkbox" value="' + esc(d.name) + '"> <span>' + esc(d.name) +
+    '</span> <small>' + d.kind + '</small> <em></em></label>').join('');
+
+  function refreshChecklist() {
+    const boxes = $('list').querySelectorAll('label.chk');
+    boxes.forEach((label, i) => {
+      const d = DATA[i];
+      const grown = !!parseSeason(d.seasons[state.region]);
+      const cb = label.querySelector('input');
+      cb.checked = state.picked.has(d.name);
+      cb.disabled = !grown;
+      label.classList.toggle('off', !grown);
+      label.querySelector('em').textContent = grown ? '' : 'not grown here';
+    });
+  }
+
+  $('list').addEventListener('change', e => {
+    if (e.target.type !== 'checkbox') return;
+    if (e.target.checked) state.picked.add(e.target.value); else state.picked.delete(e.target.value);
+    update();
+  });
+  $('all').addEventListener('click', () => { DATA.forEach(d => state.picked.add(d.name)); update(); });
+  $('none').addEventListener('click', () => { state.picked.clear(); update(); });
+
+  function onSettingChange() {
+    state.region = $('region').value;
+    $('customrow').hidden = $('size').value !== 'custom';
+    update();
+  }
+  ['region', 'asof', 'size', 'cw', 'ch', 'cu', 'orient'].forEach(id => {
+    $(id).addEventListener('input', onSettingChange);
+    $(id).addEventListener('change', onSettingChange);
+  });
+  $('print').addEventListener('click', () => { update(); window.print(); });
+
+  // ---- Paper ----
+  function paperSpec() {
+    const key = $('size').value;
+    let w, h, unit;
+    if (key === 'custom') {
+      w = parseFloat($('cw').value);
+      h = parseFloat($('ch').value);
+      unit = $('cu').value;
+      if (!(w > 0 && h > 0)) return { error: 'Custom width and height must be numbers above zero.' };
+    } else {
+      ({ w, h, unit } = SIZES[key]);
+    }
+    let wm = unit === 'in' ? w * 25.4 : w * 10;
+    let hm = unit === 'in' ? h * 25.4 : h * 10;
+    if ($('orient').value === 'landscape') { const t = wm; wm = hm; hm = t; }
+    return { wm, hm };
+  }
+
+  // ---- Poster ----
+  const byName = (a, b) => a.d.name.localeCompare(b.d.name);
+
+  function renderPoster() {
+    const v = $('asof').value;
+    asOf = v ? new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) : new Date();
+    YEAR = asOf.getFullYear();
+    const w = weekNow(asOf);
+
+    const items = DATA.filter(d => state.picked.has(d.name))
+      .map(d => ({ d, se: parseSeason(d.seasons[state.region]) }))
+      .filter(x => x.se);
+
+    const now = [], next = [];
+    items.forEach(x => {
+      const peak = isPeak(x.se, w);
+      const inS = inSeason(x.se, w);
+      const rec = { d: x.d, se: x.se, peak, until: untilStart(x.se, w) };
+      if (peak || inS) now.push(rec); else next.push(rec);
+    });
+    now.sort(byName);
+    next.sort((a, b) => a.until - b.until || byName(a, b));
+
+    const nowHTML = now.length
+      ? now.map(r => '<li><strong>' + esc(r.d.name) + '</strong> <span class="tag">' + (r.peak ? 'At peak' : 'In season') +
+          '</span><br><small>Peak ' + r.se.peaks.map(([a, b]) => weekRange(a, b)).join(', ') +
+          ' · ends ' + fmt(dayOf(r.se.last, 6)) + '</small></li>').join('')
+      : '<li><small>Nothing is in season this week.</small></li>';
+
+    const nextHTML = next.length
+      ? next.map(r => '<li><strong>' + esc(r.d.name) + '</strong><br><small>starts ' + fmt(dayOf(r.se.first)) +
+          ' · in ' + plural(r.until, 'week') + '</small></li>').join('')
+      : '<li><small>Everything here is in season or finished.</small></li>';
+
+    const months = Array.from({ length: 12 }, (_, m) => {
+      const d = new Date(YEAR, m, 1);
+      return '<span style="left:' + ((weekNow(d) - 1) / 52 * 100).toFixed(2) + '%">' +
+        d.toLocaleDateString('en-US', { month: 'short' }) + '</span>';
+    }).join('');
+
+    const rowsHTML = items.slice().sort(byName).map(x => {
+      const cells = [];
+      for (let k = 1; k <= 52; k++) {
+        const cls = isPeak(x.se, k) ? 'pk' : (inSeason(x.se, k) ? 'in' : '');
+        cells.push('<span class="' + cls + '"></span>');
+      }
+      return '<div class="row"><span class="nm" title="' + esc(x.d.name) + '">' + esc(x.d.name) + '</span>' +
+        '<div class="bar">' + cells.join('') +
+        '<i class="mark" style="left:' + ((w - 0.5) / 52 * 100).toFixed(2) + '%"></i></div></div>';
+    }).join('');
+
+    const body = items.length
+      ? '<div class="top"><section><h2>In season now</h2><ul>' + nowHTML + '</ul></section>' +
+        '<section><h2>Coming next</h2><ul>' + nextHTML + '</ul></section></div>' +
+        '<section class="year"><h2>When each one peaks</h2><div class="mhead">' + months + '</div>' +
+        '<div class="rows">' + rowsHTML + '</div>' +
+        '<div class="legend"><span class="sw pk"></span>Peak <span class="sw in"></span>In season ' +
+        '<span class="sw"></span>Out of season <span class="sw mk"></span>This week</div></section>'
+      : '<section><h2>Nothing to show</h2><p>Pick at least one item that grows in ' + esc(state.region) + '.</p></section>';
+
+    $('poster').innerHTML =
+      '<div class="sheet">' +
+        '<header><div class="brand">Marketwall</div>' +
+        '<div class="sub">Season guide · ' + esc(state.region) + '</div>' +
+        '<div class="asof">Week ' + w + ' · as of ' +
+        asOf.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</div></header>' +
+        body +
+        '<footer class="foot">Seasons are rounded and made up for this exercise.</footer>' +
+      '</div>';
+  }
+
+  function update() {
+    refreshChecklist();
+    const p = paperSpec();
+    let wm = 215.9, hm = 279.4;
+    if (p.error) {
+      $('msg').textContent = p.error;
+    } else {
+      $('msg').textContent = '';
+      wm = p.wm; hm = p.hm;
+    }
+    $('pagestyle').textContent = '@page { size: ' + wm.toFixed(1) + 'mm ' + hm.toFixed(1) + 'mm; margin: 0; }';
+    $('poster').style.setProperty('--ratio', (wm / hm).toFixed(4));
+    renderPoster();
+  }
+
+  update();
+})();
+</script>
+</body>
+</html>

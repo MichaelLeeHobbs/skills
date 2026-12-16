@@ -1,0 +1,142 @@
+// node --test evals/hill-climb/harness.test.mjs      No model calls. Needs Chrome or Edge, and fails without one.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
+import { summarise } from './walk.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (p) => readFileSync(p, 'utf8');
+
+describe('driving a screen', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-test-'));
+  const drive = (...a) => execFileSync(process.execPath, [join(here, 'drive.mjs'), ...a, '--session', dir], { encoding: 'utf8' });
+  const actions = () => read(join(dir, 'actions.jsonl')).trim().split('\n').map((l) => JSON.parse(l));
+  const ref = (listing, name) => new RegExp(`\\[(\\d+)\\][^\\n]*${name}`).exec(listing)[1];
+  let first;
+
+  before(() => {
+    writeFileSync(join(dir, 'page.html'), `<!doctype html><title>t</title><body>
+      <button id="dead">Dead button</button>
+      <button id="add" onclick="const b=document.createElement('button');b.textContent='Early';document.body.prepend(b)">Add above</button>
+      <label>Budget <input id="budget" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></label>
+      <label>Name <input id="name"></label>
+      <button id="save" onclick="document.title='x';document.getElementById('out').textContent='Saved for '+document.getElementById('name').value">Save</button>
+      <a href="https://example.com/signup">Sign up</a> <a href="#contact">Contact</a>
+      <p id="out"></p><button hidden>Secret</button></body>`);
+    drive('open', join(dir, 'page.html'));
+    first = drive('look');
+  });
+  after(() => { drive('close'); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+
+  test('lists what can be seen and leaves out what cannot', () => {
+    assert.match(first, /button "Dead button"/);
+    assert.match(first, /"Budget"/);
+    assert.doesNotMatch(first, /Secret/);
+  });
+
+  test('a click that changes nothing is logged as such, and one that works is not', () => {
+    drive('click', ref(first, 'Dead button'));
+    assert.equal(actions().at(-1).nothing, true);
+    drive('type', ref(first, '"Name"'), 'Ada');
+    drive('click', ref(first, '"Save"'));
+    assert.equal(actions().at(-1).nothing, undefined);
+  });
+
+  test('a field that drops part of what was typed is logged as refusing it', () => {
+    drive('type', ref(first, '"Budget"'), '$2,500');
+    assert.match(actions().at(-1).moment ?? '', /^$/, 'a dropped currency sign is formatting, not a refusal');
+    drive('type', ref(first, '"Budget"'), 'about 2500 a month');
+    assert.match(actions().at(-1).moment, /^refused/);
+  });
+
+  test('a control keeps its number when something appears above it', () => {
+    const name = ref(first, '"Name"');
+    const later = drive('click', ref(first, 'Add above'));
+    assert.match(later, /"Early"/);
+    assert.equal(ref(later, '"Name"'), name);
+  });
+
+  test('a link out of the screen is reported, not followed and not a dead click', () => {
+    for (const [name, to] of [['Sign up', 'https://example.com/signup'], ['Contact', '#contact']]) {
+      drive('click', ref(first, `"${name}"`));
+      assert.equal(actions().at(-1).nothing, undefined);
+      assert.deepEqual(actions().at(-1).events, [{ kind: 'link', text: 'leads out of this screen, to ' + to }]);
+    }
+    assert.match(drive('look'), /"Save"/);
+  });
+
+  test('a finished goal records the page text and a still', () => {
+    drive('done-step', 'saved');
+    assert.match(actions().at(-1).text, /Saved for Ada/);
+    assert.ok(readFileSync(join(dir, 'shots', 'step-saved.png')).length > 1000);
+  });
+
+  test('an unknown command is a usage error', () => {
+    assert.equal(spawnSync(process.execPath, [join(here, 'drive.mjs'), 'fly', '--session', dir]).status, 2);
+  });
+});
+
+test('a walk is counted from the log, with the user claim and the check kept apart', () => {
+  const task = { goals: [{ id: 'one', say: 'x', expect: ['42'] }, { id: 'two', say: 'y', expect: ['99'] }, { id: 'three', say: 'z' }] };
+  const log = [
+    { cmd: 'click', args: ['1'], on: 'Go', nothing: true },
+    { cmd: 'type', args: ['2', '5k'], on: 'Budget', moment: 'refused: typed "5k", field holds "5"' },
+    { cmd: 'done-step', step: 'one', text: 'answer 42' },
+    { cmd: 'scroll', args: ['down'] },
+    { cmd: 'note', args: [], kind: 'dead-end', text: 'lost' },
+    { cmd: 'done-step', step: 'two', text: 'answer 41' },
+  ];
+  const s = summarise(task, log, 'one: done | 42\ntwo: done | 41\nthree: not done | gave up\nhardest: two');
+  assert.deepEqual([s.counts.actions, s.counts.scrolls, s.counts.dead, s.counts.refused, s.counts.deadEnds, s.counts.reached], [2, 1, 1, 1, 1, 2]);
+  assert.deepEqual(s.goals.map((g) => g.confirmed), [true, false, null]);
+  assert.equal(s.goals[1].scrolls, 1);
+  assert.equal(s.hardest, 'two');
+});
+
+const reply = (w) => `look: A | neat\nflow: B | short\nfields: B | right\nfeatures: A | enough\noverall: fine\nWINNER: ${w}`;
+
+test('a pair reply is read, and one without a winner is void', () => {
+  assert.equal(parsePair(reply('B')).win, 'B');
+  assert.equal(parsePair(reply('B')).dims.look.side, 'A');
+  assert.equal(parsePair(reply('C')), null);
+  assert.equal(parsePair('A is better'), null);
+});
+
+test('a model that changes its mind with the order counts as split', () => {
+  const j = (model, first, win) => ({ model, first, win, dims: {} });
+  assert.equal(verdict([j('a', 1, 2), j('a', 2, 2), j('b', 1, 2), j('b', 2, 2)]).panel, 2);
+  const s = verdict([j('a', 1, 2), j('a', 2, 2), j('b', 1, 1), j('b', 2, 2)]);
+  assert.deepEqual([s.perModel.b, s.panel, s.lean], ['split', 'split', 2]);
+  assert.equal(verdict([j('a', 1, 1), j('a', 2, 1), j('b', 1, 2), j('b', 2, 2)]).lean, 'even');
+  assert.equal(verdict([j('a', 1, 1), { model: 'a', first: 2, void: true, dims: {} }]).panel, 'split');
+});
+
+test('a score reply with a missing or impossible score is void', () => {
+  const text = (last) => `1: 6 | a\n2: 5.5 | b\n3: 6 | c\n4: 7 | d\n5: ${last} | e\nweakest: 2 | shorter path`;
+  assert.equal(parseScore(text('5.5')).mean, 6);
+  assert.equal(parseScore(text('11')), null);
+  assert.equal(parseScore('1: 6 | a'), null);
+});
+
+test('the noise floor never drops below 0.3', () => {
+  assert.equal(noiseFloor([6, 6, 6]), 0.3);
+  assert.equal(noiseFloor([5, 6, 5.5]), 1);
+});
+
+test('a feature reply is counted by kind', () => {
+  const r = parseFeatures('feature: price field | need N2 | high | set it\nfeature: share link | earns | some | sends it\nfeature: confetti | surplus | high | noise\nneed N1: met | yes\nneed N2: missing | no\nverdict: overboard | too much\nchange: remove confetti');
+  assert.deepEqual([r.counts.need, r.counts.earns, r.counts.surplus, r.counts.loudSurplus, r.counts.missing], [1, 1, 1, 1, 1]);
+  assert.equal(r.verdict, 'overboard');
+  assert.equal(parseFeatures('verdict: right | fine'), null);
+});
+
+test('only the screen as it opens counts as plain stills', () => {
+  const names = ['desktop-start.png', 'desktop-after-one.png', 'phone-start.png', 'phone-start-full.png', 'phone-after-one.png', 'phone-sheet-1.png', 'notes.txt'];
+  assert.deepEqual(pickStills(names, 'stills'), ['desktop-start.png', 'phone-start-full.png']);
+  assert.deepEqual(pickStills(names, 'full'), ['desktop-after-one.png', 'desktop-start.png', 'phone-sheet-1.png', 'phone-start-full.png']);
+});

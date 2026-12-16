@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tempo speed feel</title>
+<style>
+  :root { color-scheme: light; }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 16px;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f6f7f9;
+    color: #1d2329;
+  }
+  main { max-width: 1200px; margin: 0 auto; padding-block: 20px 32px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  .intro { margin: 0 0 14px; color: #4a545e; max-width: 70ch; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 800px) { .panels { grid-template-columns: 1fr; } }
+  .panel {
+    background: #fff; border: 1px solid #d6dbe1; border-radius: 8px;
+    padding: 16px; min-width: 0;
+  }
+  label { display: block; margin-bottom: 10px; font-weight: 600; }
+  select, textarea {
+    display: block; width: 100%; max-width: 100%; margin-top: 4px; padding: 8px;
+    font: inherit; font-weight: 400; color: inherit;
+    border: 1px solid #aab3bd; border-radius: 6px; background: #fff;
+  }
+  .note { margin: -4px 0 10px; color: #4a545e; font-size: 13px; }
+  button {
+    font: inherit; min-height: 44px; padding: 10px 16px; border-radius: 6px;
+    border: 1px solid #1d2329; background: #1d2329; color: #fff; cursor: pointer;
+  }
+  button.secondary { background: #fff; color: #1d2329; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+  .fit { margin: 0 0 10px; font-weight: 600; }
+  .fit.ok { color: #1b6b34; }
+  .fit.bad { color: #a32020; }
+  .screen {
+    min-height: 150px; background: #111820; color: #e8edf2; border-radius: 6px;
+    padding: 12px; font-size: 16px; line-height: 1.5;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .status { min-height: 1.45em; margin: 8px 0 4px; color: #4a545e; }
+  .tag { margin: 0 0 10px; font-weight: 600; }
+  dl.numbers {
+    display: grid; grid-template-columns: minmax(120px, auto) 1fr;
+    gap: 6px 12px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid #e3e7eb;
+  }
+  dl.numbers dt { color: #56606b; }
+  dl.numbers dd { margin: 0; overflow-wrap: anywhere; }
+  details { margin-top: 20px; background: #fff; border: 1px solid #d6dbe1; border-radius: 8px; padding: 12px 16px; }
+  details ul { padding-left: 20px; margin: 8px 0 0; }
+  :focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tempo</h1>
+  <p class="intro">Pick a computer and a model, then press Run to watch an answer arrive at the speed that setup would give. Compare two setups by running them together. Speeds marked measured were tested; all others are worked out from the facts.</p>
+  <div class="toolbar">
+    <button type="button" id="runBoth">Run both</button>
+    <button type="button" id="stopBoth" class="secondary">Stop both</button>
+  </div>
+  <div class="panels" id="panels"></div>
+
+  <details>
+    <summary>How the numbers are worked out</summary>
+    <ul>
+      <li>Fits when size + 2 GB is no more than the computer's memory. Size and active size are multiplied by the compression factor (8-bit x1.9, 5-bit x1.2, 4-bit x1.0, 3-bit x0.8).</li>
+      <li>Writing speed = bandwidth / active size x 0.65 tokens a second, capped at 220. A measured speed replaces this figure where one exists (4-bit only).</li>
+      <li>Reading speed for a model = reading speed of the computer x 8 / billions of parameters.</li>
+      <li>Delay before the first word = 0.25 s + tokens in the question / reading speed for the model.</li>
+      <li>A token is about four characters. Your own words are counted at four characters a token and given a 300-token answer, the middle example.</li>
+      <li>The text on screen is sample text, not a real answer. Only its pace matters.</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+const COMPUTERS = [
+  { name: 'Alder Mini 24', kind: 'small desktop', mem: 18, bw: 120, read: 450 },
+  { name: 'Alder Studio 64', kind: 'desktop', mem: 48, bw: 410, read: 1400 },
+  { name: 'Alder Studio 128', kind: 'desktop', mem: 96, bw: 820, read: 2600 },
+  { name: 'Birch Laptop 32', kind: 'laptop', mem: 24, bw: 270, read: 900 },
+  { name: 'Cedar Card 16', kind: 'graphics card', mem: 15, bw: 450, read: 5200 },
+  { name: 'Cedar Card 24', kind: 'graphics card', mem: 23, bw: 940, read: 9800 },
+  { name: 'Cedar Card 32', kind: 'graphics card', mem: 31, bw: 1790, read: 16000 },
+];
+
+const MODELS = [
+  { name: 'Finch 8B', size: 5, active: 5, b: 8 },
+  { name: 'Heron 14B', size: 9, active: 9, b: 14 },
+  { name: 'Heron 32B', size: 19, active: 19, b: 32 },
+  { name: 'Osprey 35B Lite', size: 21, active: 3, b: 35 },
+  { name: 'Osprey 80B Lite', size: 46, active: 5, b: 80 },
+  { name: 'Condor 120B', size: 70, active: 70, b: 120 },
+];
+
+const LEVELS = [
+  { name: '8-bit', f: 1.9, trade: 'almost nothing lost, half the speed' },
+  { name: '5-bit', f: 1.2, trade: 'very little lost' },
+  { name: '4-bit', f: 1.0, trade: 'a small loss, the usual choice' },
+  { name: '3-bit', f: 0.8, trade: 'noticeable mistakes on hard questions' },
+];
+
+const MEASURED = {
+  'Alder Mini 24|Finch 8B': 17,
+  'Alder Studio 64|Osprey 35B Lite': 71,
+  'Cedar Card 24|Finch 8B': 118,
+  'Cedar Card 24|Heron 32B': 34,
+};
+
+const QUESTIONS = [
+  { name: 'Short chat', tokens: 40, answer: 180 },
+  { name: 'Explain some code', tokens: 900, answer: 350 },
+  { name: 'Summarise a long report', tokens: 12000, answer: 300 },
+];
+
+const OWN_ANSWER = 300;
+const SAMPLE_TEXT = ('Tempo shows words the way they would arrive on the chosen setup. ' +
+  'This is sample text, not a real answer, so only the pace matters here. ').repeat(20);
+
+const DEFAULTS = [
+  { comp: 0, model: 0, level: 2, q: 0 },
+  { comp: 5, model: 0, level: 2, q: 1 },
+];
+const LETTERS = ['A', 'B'];
+
+const $ = (el, sel) => el.querySelector(sel);
+const fmt1 = x => x.toFixed(1);
+const fmt2 = x => x.toFixed(2);
+
+function compute(c, m, L, q, a) {
+  const size = m.size * L.f;
+  const active = m.active * L.f;
+  const need = size + 2;
+  const fits = need <= c.mem;
+  const formula = c.bw / active * 0.65;
+  const capped = Math.min(formula, 220);
+  const key = c.name + '|' + m.name;
+  const measured = (L.name === '4-bit' && key in MEASURED) ? MEASURED[key] : null;
+  const speed = measured !== null ? measured : capped;
+  const readRate = c.read * 8 / m.b;
+  const delay = 0.25 + q / readRate;
+  const total = delay + a / speed;
+  return { c, m, L, q, a, size, active, need, fits, formula, capped, measured, speed, readRate, delay, total };
+}
+
+function readSetup(el) {
+  const c = COMPUTERS[+$(el, '.comp').value];
+  const m = MODELS[+$(el, '.model').value];
+  const L = LEVELS[+$(el, '.level').value];
+  const qv = $(el, '.q').value;
+  const own = $(el, '.own');
+  $(el, '.own-wrap').hidden = qv !== 'own';
+  let q, a;
+  if (qv === 'own') {
+    q = Math.ceil(own.value.length / 4);
+    a = OWN_ANSWER;
+  } else {
+    q = QUESTIONS[+qv].tokens;
+    a = QUESTIONS[+qv].answer;
+  }
+  return compute(c, m, L, q, a);
+}
+
+function render(el) {
+  const s = readSetup(el);
+  $(el, '.comp-note').textContent =
+    `${s.L.name}: size and active size are x${s.L.f} of 4-bit. Trades away: ${s.L.trade}.`;
+
+  const fit = $(el, '.fit');
+  fit.className = 'fit ' + (s.fits ? 'ok' : 'bad');
+  fit.textContent = s.fits
+    ? `Fits. Needs ${fmt1(s.need)} GB, and ${s.c.name} has ${s.c.mem} GB.`
+    : `Does not fit. Needs ${fmt1(s.need)} GB (download plus 2 GB spare), and ${s.c.name} has ${s.c.mem} GB. Pick a smaller model or a smaller compression.`;
+  $(el, '.run').disabled = !s.fits;
+
+  const key = s.c.name + '|' + s.m.name;
+  $(el, '.tag').textContent = s.measured !== null
+    ? `Measured: ${s.measured} tokens a second.`
+    : `Estimated: ${fmt1(s.speed)} tokens a second.` + (key in MEASURED ? ' The measured figure is for 4-bit only.' : '');
+
+  const writeText = s.measured !== null
+    ? `${s.measured} tokens a second, measured (the formula gives ${fmt1(s.capped)})`
+    : `${s.c.bw} ÷ ${fmt1(s.active)} × 0.65 = ${fmt1(s.formula)}` +
+      (s.formula > 220 ? ', capped at 220' : '') + ' tokens a second';
+
+  const rows = [
+    ['Download size at this compression', `${fmt1(s.size)} GB`],
+    ['Memory needed (size + 2 GB)', `${fmt1(s.need)} GB; computer has ${s.c.mem} GB`],
+    ['Active size, read per word written', `${fmt1(s.active)} GB`],
+    ['Memory bandwidth', `${s.c.bw} GB/s`],
+    ['Writing speed', writeText],
+    ['Reading speed for this model', `${s.c.read} × 8 ÷ ${s.m.b} = ${fmt1(s.readRate)} tokens a second`],
+    ['Tokens in the question', `${s.q}`],
+    ['Delay before first word', `0.25 + ${s.q} ÷ ${fmt1(s.readRate)} = ${fmt2(s.delay)} s`],
+    ['Answer length', `${s.a} tokens`],
+    ['Time to write the answer', `${s.a} ÷ ${fmt1(s.speed)} = ${fmt1(s.a / s.speed)} s`],
+    ['Total time', `${fmt2(s.delay)} + ${fmt1(s.a / s.speed)} = ${fmt1(s.total)} s`],
+  ];
+  $(el, '.numbers').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+function stopRun(el, msg) {
+  const anim = el._anim;
+  if (anim && anim.frame) cancelAnimationFrame(anim.frame);
+  if (anim) anim.frame = 0;
+  if (msg !== undefined) $(el, '.status').textContent = msg;
+}
+
+function run(el) {
+  stopRun(el);
+  const s = readSetup(el);
+  render(el);
+  if (!s.fits) return;
+
+  const out = $(el, '.out');
+  const status = $(el, '.status');
+  out.textContent = '';
+  const t0 = performance.now();
+  const anim = { frame: 0 };
+  el._anim = anim;
+
+  const step = () => {
+    const sec = (performance.now() - t0) / 1000;
+    if (sec < s.delay) {
+      status.textContent = `Waiting for the first word: ${fmt1(s.delay - sec)} s`;
+    } else {
+      const tokens = Math.min(s.a, Math.floor((sec - s.delay) * s.speed));
+      out.textContent = SAMPLE_TEXT.slice(0, tokens * 4);
+      if (tokens >= s.a) {
+        status.textContent = `Finished: ${s.a} tokens in ${fmt1(s.total)} s (${s.measured !== null ? 'measured' : 'estimated'} speed).`;
+        anim.frame = 0;
+        return;
+      }
+      status.textContent = `${tokens} of ${s.a} tokens, ${fmt1(s.speed)} tokens a second (${s.measured !== null ? 'measured' : 'estimated'})`;
+    }
+    anim.frame = requestAnimationFrame(step);
+  };
+  anim.frame = requestAnimationFrame(step);
+}
+
+function fill(sel, labels, selected) {
+  sel.innerHTML = '';
+  labels.forEach((text, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = text;
+    sel.appendChild(o);
+  });
+  sel.value = String(selected);
+}
+
+function buildPanel(i) {
+  const el = document.createElement('section');
+  el.className = 'panel';
+  el.innerHTML = `
+    <h2>Setup ${LETTERS[i]}</h2>
+    <label>Computer <select class="comp"></select></label>
+    <label>Model <select class="model"></select></label>
+    <label>Compression <select class="level"></select></label>
+    <p class="note comp-note"></p>
+    <label>Question <select class="q"></select></label>
+    <label class="own-wrap" hidden>Your words <textarea class="own" rows="3" placeholder="Type a question"></textarea></label>
+    <p class="fit"></p>
+    <div class="buttons">
+      <button type="button" class="run">Run</button>
+      <button type="button" class="stop secondary">Stop</button>
+    </div>
+    <div class="screen"><div class="out"></div></div>
+    <p class="status"></p>
+    <p class="tag"></p>
+    <dl class="numbers"></dl>`;
+
+  fill($(el, '.comp'), COMPUTERS.map(c => `${c.name} (${c.kind})`), DEFAULTS[i].comp);
+  fill($(el, '.model'), MODELS.map(m => `${m.name} (${m.size} GB at 4-bit)`), DEFAULTS[i].model);
+  fill($(el, '.level'), LEVELS.map(L => L.name), DEFAULTS[i].level);
+
+  const q = $(el, '.q');
+  const qLabels = QUESTIONS.map(Q => Q.name).concat(['Your own words']);
+  fill(q, qLabels, DEFAULTS[i].q);
+  q.querySelector('option[value="' + QUESTIONS.length + '"]').value = 'own';
+  q.value = String(DEFAULTS[i].q);
+
+  el.addEventListener('input', () => { stopRun(el, ''); $(el, '.out').textContent = ''; render(el); });
+  el.addEventListener('change', () => { stopRun(el, ''); $(el, '.out').textContent = ''; render(el); });
+  $(el, '.run').addEventListener('click', () => run(el));
+  $(el, '.stop').addEventListener('click', () => stopRun(el, 'Stopped.'));
+  return el;
+}
+
+const panelsEl = document.getElementById('panels');
+const panels = [0, 1].map(i => {
+  const el = buildPanel(i);
+  panelsEl.appendChild(el);
+  return el;
+});
+document.getElementById('runBoth').addEventListener('click', () => panels.forEach(el => run(el)));
+document.getElementById('stopBoth').addEventListener('click', () => panels.forEach(el => stopRun(el, 'Stopped.')));
+panels.forEach(el => render(el));
+</script>
+</body>
+</html>

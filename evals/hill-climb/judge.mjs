@@ -55,21 +55,21 @@ ${sides.A.walk.trim()}
 ${sides.B.walk.trim()}
 </walk>
 ` : ''}
-Compare them on four things, then overall:
+Compare them on four things, each on its own, then overall. On any of the four, answer same when the evidence shows no difference that matters: a version that is better at one thing is not better at the rest for it.
 
 - look: which is better designed for this subject, at both sizes
 - flow: which lets the person do what they came for with less hunting, fewer detours and less doubt
 - fields: which asks for each thing with the right kind of control and takes what a person naturally enters
 - features: which gives the person more of what this job needs without going overboard. More is not better: a feature that does not help with the job counts against a version
 
-Overall is the version you would rather hand to that person. Ties are not allowed. Judge only what the evidence shows.
+Overall is the version you would rather hand to that person, and there you must pick one. Judge only what the evidence shows. The two may carry different product names, brands and sample data: do not count that for or against either.
 
 Answer in exactly this shape. Each reason is one sentence.
 
-look: <A or B> | <reason>
-flow: <A or B> | <reason>
-fields: <A or B> | <reason>
-features: <A or B> | <reason>
+look: <A, B or same> | <reason>
+flow: <A, B or same> | <reason>
+fields: <A, B or same> | <reason>
+features: <A, B or same> | <reason>
 overall: <reason>
 WINNER: <A or B>`;
 }
@@ -79,8 +79,8 @@ export function parsePair(text) {
   if (!win) return null;
   const dims = {};
   for (const d of DIMENSIONS) {
-    const m = new RegExp(`^\\W*${d}:\\W*([AB])\\b\\W*(.*)$`, 'mi').exec(text);
-    dims[d] = m ? { side: m[1].toUpperCase(), why: m[2].trim() } : null;
+    const m = new RegExp(`^\\W*${d}:\\W*([AB]|same)\\b\\W*(.*)$`, 'mi').exec(text);
+    dims[d] = m ? { side: /same/i.test(m[1]) ? 'same' : m[1].toUpperCase(), why: m[2].trim() } : null;
   }
   return { win, dims, why: /^\W*overall:\s*(.*)$/mi.exec(text)?.[1] ?? '' };
 }
@@ -94,7 +94,7 @@ export function verdict(judgements, dim) {
     perModel[m] = got.length === 2 && got[0] && got[0] === got[1] ? got[0] : 'split';
   }
   const votes = judgements.map(pick).filter(Boolean);
-  const ones = votes.filter((v) => v === 1).length, twos = votes.length - ones;
+  const ones = votes.filter((v) => v === 1).length, twos = votes.filter((v) => v === 2).length;
   const solid = Object.values(perModel);
   return { perModel, votes: [ones, twos], panel: solid.every((v) => v === solid[0]) ? solid[0] : 'split', lean: ones === twos ? 'even' : ones > twos ? 1 : 2 };
 }
@@ -115,7 +115,7 @@ export async function pair(b1, b2, o) {
     const r = await retry((i) => ask({ model, prompt: pairPrompt(brief, sides, evidence), cwd, deny: ['Agent', 'Bash', 'Write', 'Edit'], budget: o.budget ?? 1.5, label: `pair ${o.label ?? ''} ${evidence} first=${first} try=${i + 1}`, ledger: o.ledger }), parsePair);
     dropFolder(cwd);
     if (!r) return { model, first, void: true, dims: {} };
-    const dims = Object.fromEntries(DIMENSIONS.map((d) => [d, r.dims[d] && { side: order[r.dims[d].side], why: r.dims[d].why }]));
+    const dims = Object.fromEntries(DIMENSIONS.map((d) => [d, r.dims[d] && { side: order[r.dims[d].side] ?? 'same', why: r.dims[d].why }]));
     return { model, first, win: order[r.win], why: r.why, dims, cost: r.row.cost };
   }));
   const judgements = await pool(jobs, o.width ?? 2);

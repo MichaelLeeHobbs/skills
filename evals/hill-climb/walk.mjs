@@ -42,7 +42,7 @@ How to behave:
 
 - Act like the person above: do what looks right from what you can see, not what you would guess from how software is built. Do not read the screen's code or any file except the screenshots.
 - When you have what you wanted, run done-step with the goal's id while the result is still on screen. If the goal was already met when you reached it, that counts.
-- When something does nothing, or takes you somewhere you did not want, run note dead-end. When you put something in a field and it turns out to belong in another, or the field would not take what you naturally typed, run note wrong-field. When you had to stop and work out what something meant, run note unclear. Only note what really happened to you. Most good screens give you nothing to note.
+- When something does nothing, or takes you somewhere you did not want, run note dead-end. When you put something in a field and it turns out to belong in another, or the field would not take what you naturally typed, or you had to do a sum or change units before you could fill it in, run note wrong-field. When you had to stop and work out what something meant, run note unclear. Only note what really happened to you. Most good screens give you nothing to note.
 - A link that leads out of this screen is not followed here. The tool says where it would go: treat it as working.
 - If you have tried three different ways to reach a goal and failed, leave it and go on to the next one.
 - Stop after ${MAX_ACTIONS} commands, wherever you are.

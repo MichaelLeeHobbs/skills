@@ -107,6 +107,16 @@ test('a pair reply is read, and one without a winner is void', () => {
   assert.equal(parsePair('A is better'), null);
 });
 
+test('a line can come out the same, and the winner cannot', () => {
+  const text = (w) => `look: same | no difference\nflow: B | short\nfields: B | right\nfeatures: Same | equal\noverall: fine\nWINNER: ${w}`;
+  assert.deepEqual([parsePair(text('B')).dims.look.side, parsePair(text('B')).dims.features.side], ['same', 'same']);
+  assert.equal(parsePair(text('same')), null);
+  const j = (model, first, side) => ({ model, first, win: 2, dims: { look: { side } } });
+  const even = verdict([j('a', 1, 'same'), j('a', 2, 'same'), j('b', 1, 'same'), j('b', 2, 'same')], 'look');
+  assert.deepEqual([even.panel, even.votes, even.lean], ['same', [0, 0], 'even']);
+  assert.equal(verdict([j('a', 1, 'same'), j('a', 2, 2), j('b', 1, 2), j('b', 2, 2)], 'look').panel, 'split');
+});
+
 test('a model that changes its mind with the order counts as split', () => {
   const j = (model, first, win) => ({ model, first, win, dims: {} });
   assert.equal(verdict([j('a', 1, 2), j('a', 2, 2), j('b', 1, 2), j('b', 2, 2)]).panel, 2);

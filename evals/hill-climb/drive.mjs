@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const self = fileURLToPath(import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IDLE_MS = 10 * 60 * 1000;
+const isoDate = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t.trim()) && !Number.isNaN(Date.parse(t.trim())) ? t.trim() : null);
 
 function flags(argv) {
   const out = { _: [] };
@@ -352,9 +353,18 @@ async function serve(cfg) {
       const text = rest.join(' ');
       const f = await field(ref);
       const p = await point(ref);
-      if (f && /^(date|time|month|week|datetime-local)$/.test(f.type)) await evaluate((i) => window.__hcRefs[i - 1].__hcField.focus(), Number(ref));
+      // Typed keys land in the browser's own day, month and year boxes in the machine's order, so a full date is set as the calendar would set it.
+      const day = f?.type === 'date' ? isoDate(text) : null;
+      if (f?.type === 'date' && !day) throw new Error('write the date as year-month-day, like 2027-03-15');
+      if (day) await evaluate((i, v) => {
+        const el = window.__hcRefs[i - 1].__hcField;
+        el.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+        el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, Number(ref), day);
+      else if (f && /^(time|month|week|datetime-local)$/.test(f.type)) await evaluate((i) => window.__hcRefs[i - 1].__hcField.focus(), Number(ref));
       else { await click(p); await press('ctrl+a'); }
-      await typeText(text);
+      if (!day) await typeText(text);
       await sleep(80);
       const g = await field(ref);
       const out = { field: g?.label || g?.key, text };
@@ -374,7 +384,9 @@ async function serve(cfg) {
     async choose([ref, ...rest]) {
       const want = rest.join(' ');
       const r = await evaluate((i, w) => {
-        const el = window.__hcRefs?.[i - 1]?.__hcField;
+        const at = window.__hcRefs?.[i - 1];
+        if (!at?.isConnected) return { err: `no control [${i}] on the screen now; run look again` };
+        const el = at.__hcField;
         if (!el || el.tagName !== 'SELECT') return { err: 'not a plain dropdown; click it and pick from what opens' };
         const o = [...el.options].find((x) => x.text.trim().toLowerCase() === w.toLowerCase()) || [...el.options].find((x) => x.text.toLowerCase().includes(w.toLowerCase()));
         if (!o) return { err: 'no option like that' };

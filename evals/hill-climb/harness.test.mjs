@@ -25,6 +25,8 @@ describe('driving a screen', () => {
       <button id="add" onclick="const b=document.createElement('button');b.textContent='Early';document.body.prepend(b)">Add above</button>
       <label>Budget <input id="budget" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></label>
       <label>Name <input id="name"></label>
+      <label>Day <input id="day" type="date" onchange="document.getElementById('shown').textContent='Day is '+this.value"></label><span id="shown"></span>
+      <label>Size <select id="size"><option>Small</option><option>Large</option></select></label>
       <button id="save" onclick="document.title='x';document.getElementById('out').textContent='Saved for '+document.getElementById('name').value">Save</button>
       <a href="https://example.com/signup">Sign up</a> <a href="#contact">Contact</a>
       <p id="out"></p><button hidden>Secret</button></body>`);
@@ -52,6 +54,21 @@ describe('driving a screen', () => {
     assert.match(actions().at(-1).moment ?? '', /^$/, 'a dropped currency sign is formatting, not a refusal');
     drive('type', ref(first, '"Budget"'), 'about 2500 a month');
     assert.match(actions().at(-1).moment, /^refused/);
+  });
+
+  test('a date goes in whole, and half a date is turned away without blaming the screen', () => {
+    assert.match(drive('type', ref(first, '"?Day'), '2027-03-15'), /Day is 2027-03-15/);
+    assert.equal(actions().at(-1).moment, undefined);
+    assert.equal(spawnSync(process.execPath, [join(here, 'drive.mjs'), 'type', ref(first, '"?Day'), 'next', 'March', '--session', dir]).status, 1);
+    assert.equal(actions().at(-1).moment, undefined);
+  });
+
+  test('a dropdown that is not on the screen is not called a broken dropdown', () => {
+    const gone = spawnSync(process.execPath, [join(here, 'drive.mjs'), 'choose', '99', 'Large', '--session', dir], { encoding: 'utf8' });
+    assert.equal(gone.status, 1);
+    assert.match(gone.stdout + gone.stderr, /no control \[99\]/);
+    drive('choose', ref(first, '"?Size'), 'Large');
+    assert.equal(actions().at(-1).error, undefined);
   });
 
   test('a control keeps its number when something appears above it', () => {

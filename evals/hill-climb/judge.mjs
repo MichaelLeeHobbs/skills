@@ -1,6 +1,6 @@
 // Blind judges over evidence bundles made by walk.mjs.
 //
-//   node judge.mjs pair <bundle 1> <bundle 2> --task <brief.md> --out <file.json> [--evidence full|states|stills]
+//   node judge.mjs pair <bundle 1> <bundle 2> --task <brief.md> --out <file.json> [--evidence full|states|stills] [--models opus,fable]
 //   node judge.mjs score <bundle> --task <brief.md> --out <file.json> [--n 3] [--model opus]
 //   node judge.mjs features <bundle> --task <brief.md> --out <file.json> [--model opus]
 //   All take [--ledger <file.jsonl>] [--json].
@@ -110,7 +110,7 @@ export async function pair(b1, b2, o) {
   const brief = readFileSync(o.task, 'utf8');
   const evidence = o.evidence ?? 'full';
   const bundles = { 1: resolve(b1), 2: resolve(b2) };
-  const jobs = PANEL.flatMap((model) => [1, 2].map((first) => async () => {
+  const jobs = (o.models?.split(',') ?? PANEL).flatMap((model) => [1, 2].map((first) => async () => {
     const cwd = runFolder('judge');
     const order = { A: first, B: 3 - first };
     const sides = Object.fromEntries(Object.entries(order).map(([k, n]) => [k, { stills: lay(bundles[n], join(cwd, k), evidence), walk: evidence === 'full' ? readFileSync(join(bundles[n], 'walk.md'), 'utf8') : '' }]));

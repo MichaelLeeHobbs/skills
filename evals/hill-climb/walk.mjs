@@ -23,7 +23,7 @@ You use the screen through one tool. Each command prints where its screenshot is
   node tools/drive.mjs look
   node tools/drive.mjs click <number>
   node tools/drive.mjs at <x> <y>                 (tap a spot in the screenshot)
-  node tools/drive.mjs type <number> <text>       (replaces what the field holds)
+  node tools/drive.mjs type <number> <text>       (replaces what the field holds; a date goes in as 2027-03-15)
   node tools/drive.mjs choose <number> <option>   (a plain dropdown)
   node tools/drive.mjs slide <number> <value>     (a plain slider)
   node tools/drive.mjs drag <number> <number or x,y>

@@ -1,0 +1,11 @@
+{
+  "who": "You are 60, you live in the United States, and you have sold your share of a small business. You want to stop working and enjoy yourself, somewhere you feel safe walking home at night.",
+  "goals": [
+    { "id": "money", "say": "Tell it about yourself: 60, $620,000 saved, living in the United States, and you want to live generously.", "expect": ["620[, ]?000|620 ?k", "[Gg]enerous"] },
+    { "id": "pension", "say": "You will get $1,500 a month from the age of 66. Make it count that.", "expect": ["1[, ]?500", "66"] },
+    { "id": "horizon", "say": "Your money only has to last until you are 90. Make it use that.", "expect": ["90"] },
+    { "id": "find", "say": "You want to stay in Europe. Find the safest country there where your money lasts as long as you need.", "expect": ["Poland"] },
+    { "id": "read", "say": "Open that country and read what a month there would cost you, and what the weather is like.", "expect": ["2[, ]?850"] },
+    { "id": "weigh", "say": "Compare it with Greece and Costa Rica, and decide which you prefer.", "expect": ["Poland", "Greece", "Costa Rica"] }
+  ]
+}

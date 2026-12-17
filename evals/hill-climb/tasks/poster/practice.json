@@ -1,0 +1,10 @@
+{
+  "who": "Your sister has just moved and keeps buying fruit that tastes of nothing. You want to give her a poster for her new kitchen.",
+  "goals": [
+    { "id": "region", "say": "She lives in the Southern Plains. Make the poster for there.", "expect": ["Southern Plains"] },
+    { "id": "produce", "say": "She only cares about fruit. Show nothing else.", "expect": [] },
+    { "id": "frame", "say": "She has a frame for A3 paper. Make the poster fit it.", "expect": ["A3"] },
+    { "id": "read", "say": "Use the poster to tell her what to buy in the first week of June, and what she should wait for.", "expect": [] },
+    { "id": "print", "say": "Print it.", "expect": [] }
+  ]
+}

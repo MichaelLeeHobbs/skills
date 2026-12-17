@@ -107,14 +107,33 @@ test('a pair reply is read, and one without a winner is void', () => {
   assert.equal(parsePair('A is better'), null);
 });
 
-test('a line can come out the same, and the winner cannot', () => {
+test('a line and the winner can each come out the same', () => {
   const text = (w) => `look: same | no difference\nflow: B | short\nfields: B | right\nfeatures: Same | equal\noverall: fine\nWINNER: ${w}`;
   assert.deepEqual([parsePair(text('B')).dims.look.side, parsePair(text('B')).dims.features.side], ['same', 'same']);
-  assert.equal(parsePair(text('same')), null);
+  assert.equal(parsePair(text('same')).win, 'same');
+  assert.equal(parsePair(text('neither')), null);
   const j = (model, first, side) => ({ model, first, win: 2, dims: { look: { side } } });
   const even = verdict([j('a', 1, 'same'), j('a', 2, 'same'), j('b', 1, 'same'), j('b', 2, 'same')], 'look');
   assert.deepEqual([even.panel, even.votes, even.lean], ['same', [0, 0], 'even']);
   assert.equal(verdict([j('a', 1, 'same'), j('a', 2, 2), j('b', 1, 2), j('b', 2, 2)], 'look').panel, 'split');
+});
+
+test('a same verdict is worth half to each side', () => {
+  const j = (model, first, win) => ({ model, first, win, dims: {} });
+  const tie = verdict([j('a', 1, 'same'), j('a', 2, 'same'), j('b', 1, 'same'), j('b', 2, 'same')]);
+  assert.deepEqual([tie.panel, tie.votes, tie.share], ['same', [0, 0], 0.5]);
+  assert.equal(verdict([j('a', 1, 1), j('a', 2, 1), j('b', 1, 'same'), j('b', 2, 'same')]).share, 0.75);
+  assert.equal(verdict([j('a', 1, 1), j('a', 2, 1), j('b', 1, 'same'), j('b', 2, 'same')]).panel, 'split');
+});
+
+test('a climb never practises on a goal it is scored on', () => {
+  for (const t of ['payback', 'speed', 'retire', 'poster']) {
+    const [held, practice] = ['walk.json', 'practice.json'].map((f) => JSON.parse(read(join(here, 'tasks', t, f))));
+    assert.notEqual(held.who, practice.who);
+    const shared = practice.goals.filter((g) => held.goals.some((h) => h.say === g.say) && g.say !== 'Print it.');
+    assert.deepEqual(shared, [], t);
+    for (const g of [...held.goals, ...practice.goals]) for (const p of g.expect) new RegExp(p, 'i');
+  }
 });
 
 test('a model that changes its mind with the order counts as split', () => {

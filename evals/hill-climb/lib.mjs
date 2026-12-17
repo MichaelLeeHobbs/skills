@@ -35,14 +35,19 @@ export function exec(cmd, args, { cwd, input, env, timeoutMs = 20 * 60 * 1000 } 
   });
 }
 
-// One headless call. Every call appends its cost to the ledger, failed ones included.
-export async function ask({ model, prompt, cwd, tools = ['Read'], deny = [], budget, label, ledger, mode, timeoutMs }) {
-  const args = ['-p', '--model', model, '--output-format', 'json', '--max-budget-usd', String(budget), '--setting-sources', 'project', '--disable-slash-commands', '--strict-mcp-config', ...(mode ? ['--permission-mode', mode] : []), '--disallowedTools', ['WebSearch', 'WebFetch', ...deny].join(','), '--allowedTools', tools.join(',')];
+// One headless call. A resumed session reports its cost since the start, so pass what is already paid for.
+// Every call appends its cost to the ledger, failed ones included.
+export async function ask({ model, prompt, cwd, tools = ['Read'], deny = [], budget, label, ledger, mode, timeoutMs, resume, paid = 0 }) {
+  const args = ['-p', ...(resume ? ['--resume', resume] : []), '--model', model, '--output-format', 'json', '--max-budget-usd', String(budget), '--setting-sources', 'project', '--disable-slash-commands', '--strict-mcp-config', ...(mode ? ['--permission-mode', mode] : []), '--disallowedTools', ['WebSearch', 'WebFetch', ...deny].join(','), '--allowedTools', tools.join(',')];
   const started = Date.now();
-  const r = await exec(process.env.CLAUDE_BIN || 'claude', args, { cwd, input: prompt, timeoutMs, env: { CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' } });
+  const r = await exec(process.env.CLAUDE_BIN || 'claude', args, { cwd, input: prompt, timeoutMs, env: {
+    CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+    // A headless run stops its background agents 10 minutes after the main agent goes quiet, unless told otherwise.
+    ...(timeoutMs ? { CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: String(timeoutMs) } : {}),
+  } });
   let result = null;
   try { result = JSON.parse(r.out); } catch { /* reported below */ }
-  const row = { label, model, cost: result?.total_cost_usd ?? null, seconds: Math.round((Date.now() - started) / 1000), turns: result?.num_turns, stop: result?.subtype ?? (r.timedOut ? 'timeout' : `exit ${r.code}`), models: Object.keys(result?.modelUsage ?? {}), denied: result?.permission_denials?.length ?? 0, session: result?.session_id };
+  const row = { label, model, cost: result ? result.total_cost_usd - paid : null, seconds: Math.round((Date.now() - started) / 1000), turns: result?.num_turns, stop: result?.subtype ?? (r.timedOut ? 'timeout' : `exit ${r.code}`), models: Object.keys(result?.modelUsage ?? {}), denied: result?.permission_denials?.length ?? 0, session: result?.session_id };
   if (ledger) { mkdirSync(dirname(resolve(ledger)), { recursive: true }); appendFileSync(ledger, JSON.stringify(row) + '\n'); }
   return { text: result?.result ?? '', row, raw: result, error: result ? null : (r.err || r.out).slice(0, 400) };
 }

@@ -1,11 +1,12 @@
 // Runs one climb: a fresh agent follows a version of the skill to improve a task's starting draft.
 //
 //   node climb.mjs <task id> --arm <baseline|use|diverge|pairwise> --out <results folder> [--name <run name>]
-//                  [--refs <folder of stills>] [--budget 14] [--rounds 10] [--ledger <file.jsonl>] [--prepare]
+//                  [--refs <folder of stills>] [--budget 14] [--rounds 10] [--ledger <file.jsonl>] [--prepare | --carry-on]
 //
 // The climb works in an empty folder outside every repository. It gets the skill, the brief, the facts, the draft and
 // the tools, and nothing else: no network, no held-out goals, no exemplar of its own task. --prepare stops before the
-// agent starts and prints the folder. Exit 0 when the climb finished, 1 when it did not, 2 on a usage error.
+// agent starts and prints the folder. --carry-on picks up a run that stopped early, in the same session and with what
+// is left of its budget. Exit 0 when the climb finished, 1 when it did not, 2 on a usage error.
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -94,19 +95,47 @@ function keepTranscripts(session, to) {
   return false;
 }
 
+export const finished = (text) => /^DONE rounds=\d+ accepted=\d+ stop=\w+/m.test(text ?? '');
+
+// Says nothing about the work, so that it cannot help one version of the skill more than another.
+const CARRY_ON = 'Your last reply ended before the run was finished. Nobody will reply to you. Carry on with the procedure from where you are, until the stop rule is met and the DONE line is written. If an agent you started did not finish, start it again.';
+
+const step = (cwd, o, prompt, resume, paid) => ask({
+  model: 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
+  // Read is left out on purpose: the agent may read its own folder without asking, and nothing beyond it.
+  tools: ['Write', 'Edit', 'Agent', 'Bash(node tools/*)'],
+  deny: ['ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell', 'ListAgents'],
+  budget: Math.round((o.budget - paid) * 100) / 100, label: `climb ${o.name}`, ledger: o.ledger,
+});
+
+async function work(cwd, o, before) {
+  const total = { cost: before?.cost ?? 0, seconds: before?.seconds ?? 0, denied: before?.denied ?? 0, carriedOn: before?.carriedOn ?? 0 };
+  let session = before?.session, r;
+  do {
+    if (session) total.carriedOn++;
+    r = await step(cwd, o, session ? CARRY_ON : readFileSync(join(cwd, 'prompt.txt'), 'utf8'), session, total.cost);
+    total.cost += r.row.cost ?? 0; total.seconds += r.row.seconds; total.denied += r.row.denied;
+    session = r.row.session ?? session;
+  } while (r.row.stop === 'success' && !finished(r.text) && total.carriedOn < 3 && o.budget - total.cost > 1);
+  return { ...r, row: { ...r.row, ...total, session } };
+}
+
 export async function climb(o) {
-  const cwd = runFolder(`climb-${o.name}`);
-  layOut(cwd, o);
-  if (o.prepare) return { cwd };
-  const out = resolve(o.out, o.name);
-  if (existsSync(out)) throw new Error(`${out} exists: a climb is never run twice`);
-  const r = await ask({
-    model: 'opus', prompt: readFileSync(join(cwd, 'prompt.txt'), 'utf8'), cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
-    // Read is left out on purpose: the agent may read its own folder without asking, and nothing beyond it.
-    tools: ['Write', 'Edit', 'Agent', 'Bash(node tools/*)'],
-    deny: ['ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell'],
-    budget: o.budget, label: `climb ${o.name}`, ledger: o.ledger,
-  });
+  const out = resolve(o.out ?? '.', o.name);
+  let cwd, before;
+  if (o['carry-on']) {
+    before = JSON.parse(readFileSync(join(out, 'result.json'), 'utf8'));
+    if (finished(before.text)) throw new Error(`${o.name} already finished`);
+    cwd = before.ranIn;
+    if (existsSync(cwd)) throw new Error(`${cwd} is still there: is the climb running?`);
+    cpSync(out, cwd, { recursive: true, filter: (p) => !['result.json', 'transcripts'].some((n) => p === join(out, n)) });
+  } else {
+    cwd = runFolder(`climb-${o.name}`);
+    layOut(cwd, o);
+    if (o.prepare) return { cwd };
+    if (existsSync(out)) throw new Error(`${out} exists: a climb is never run twice`);
+  }
+  const r = await work(cwd, o, before);
   cpSync(cwd, out, { recursive: true, filter: (p) => !/[\\/]session[\\/]profile/.test(p) });
   writeFileSync(join(out, 'result.json'), JSON.stringify({ ...r.row, arm: o.arm, task: o.task, ranIn: cwd, text: r.text, error: r.error, raw: r.raw }, null, 2));
   const kept = r.row.session ? keepTranscripts(r.row.session, join(out, 'transcripts')) : false;
@@ -115,7 +144,7 @@ export async function climb(o) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const f = parseFlags(process.argv.slice(2), ['prepare']);
+  const f = parseFlags(process.argv.slice(2), ['prepare', 'carry-on']);
   const task = f._[0];
   if (!task || !existsSync(join(here, 'tasks', basename(task))) || !ARMS.includes(f.arm) || (!f.out && !f.prepare)) { console.error('usage: node climb.mjs <task id> --arm <baseline|use|diverge|pairwise> --out <results folder>'); process.exit(2); }
   const r = await climb({ ...f, task, name: f.name ?? `${task}-${f.arm}`, budget: Number(f.budget ?? 14), rounds: Number(f.rounds ?? 10) });

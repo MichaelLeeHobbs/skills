@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ARMS, applyEdits, buildSkill, layOut } from './climb.mjs';
+import { ARMS, applyEdits, buildSkill, finished, layOut } from './climb.mjs';
 import { noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
 import { summarise } from './walk.mjs';
 
@@ -216,6 +216,11 @@ describe('running a climb', () => {
   test('an edit that no longer fits the skill stops the run', () => {
     assert.throws(() => applyEdits('one two', [{ find: 'three', replace: 'x' }]), /exactly once/);
     assert.throws(() => applyEdits('one one', [{ find: 'one', replace: 'x' }]), /exactly once/);
+  });
+
+  test('a climb that stops to wait or to ask is not taken for a finished one', () => {
+    assert.ok(finished('Summary.\n\nDONE rounds=10 accepted=5 stop=cap'));
+    for (const t of [undefined, '', 'I am waiting on the three builds.', 'When you tell me to continue, the next round starts.', 'I will write the DONE line later.']) assert.ok(!finished(t), t);
   });
 
   test('a climb gets no scoring goals, only the use arm gets the practice goals, and its browser stays offline', () => {

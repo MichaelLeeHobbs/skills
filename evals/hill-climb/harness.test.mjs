@@ -115,7 +115,16 @@ test('a walk is counted from the log, with the user claim and the check kept apa
   assert.equal(s.hardest, 'two');
 });
 
-const reply = (w) => `look: A | neat\nflow: B | short\nfields: B | right\nfeatures: A | enough\noverall: fine\nWINNER: ${w}`;
+const reply = (w) => `look: A | neat\nflow: B | short\nfields: B | right\nfeatures: A | enough\noverall: fine\nWINNER: ${w}\nMARGIN: clear`;
+
+test('a win carries its size without losing the vote, and a win of no stated size is void', () => {
+  const sized = (m) => parsePair(reply('B').replace('MARGIN: clear', m));
+  assert.deepEqual([sized('MARGIN: slight').win, sized('MARGIN: slight').margin], ['B', 'slight']);
+  const j = (first, margin) => ({ model: 'a', first, win: 1, margin, dims: {} });
+  assert.deepEqual([verdict([j(1, 'clear'), j(2, 'slight')]).clear, verdict([j(1, 'clear'), j(2, 'slight')]).panel], [1, 1]);
+  assert.equal(sized(''), null);
+  assert.equal(sized('MARGIN: none'), null);
+});
 
 test('a pair reply is read, and one without a winner is void', () => {
   assert.equal(parsePair(reply('B')).win, 'B');
@@ -125,7 +134,7 @@ test('a pair reply is read, and one without a winner is void', () => {
 });
 
 test('a line and the winner can each come out the same', () => {
-  const text = (w) => `look: same | no difference\nflow: B | short\nfields: B | right\nfeatures: Same | equal\noverall: fine\nWINNER: ${w}`;
+  const text = (w) => `look: same | no difference\nflow: B | short\nfields: B | right\nfeatures: Same | equal\noverall: fine\nWINNER: ${w}\nMARGIN: ${w === 'same' ? 'none' : 'clear'}`;
   assert.deepEqual([parsePair(text('B')).dims.look.side, parsePair(text('B')).dims.features.side], ['same', 'same']);
   assert.equal(parsePair(text('same')).win, 'same');
   assert.equal(parsePair(text('neither')), null);

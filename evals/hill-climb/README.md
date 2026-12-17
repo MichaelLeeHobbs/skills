@@ -11,6 +11,9 @@ It answers two questions stills cannot: what it is like to use a screen, and whe
 | `drive.mjs` | Opens a screen in headless Chrome and works it like a person: look, click, type, drag, scroll. Logs every action, and marks the ones that did nothing or that a field refused. Network off unless asked. |
 | `walk.mjs` | Sends a first-time user through a task on a laptop and on a phone, and writes an evidence bundle: stills, the action log, counts and the user's own account. |
 | `judge.mjs` | Blind judges over those bundles. `pair` compares two versions, `score` applies the frozen rubric and measures its noise, `features` weighs each feature against the needs in the brief. |
+| `climb.mjs` | Runs one climb: a fresh agent follows one version of the skill on one task, in an empty folder with no network. |
+| `arms/<name>/` | What each version changes: `edits.json` against the current `SKILL.md`, plus any extra reference file. `baseline` is the skill as it is. |
+| `climb-tools/` | What every climb gets beside the driver: the same stills every time, and a check that the page is one self-contained file. |
 | `draft.mjs` | Has a small model write a task's starting draft from its brief and facts. |
 | `rubric.md` | The frozen rubric. The same five criteria for every task. |
 | `tasks/<id>/` | `brief.md` (the job and its numbered needs), `facts.md`, `start.html`, and two goal lists, each with its own user. `walk.json` is held out: only finished screens are walked with it, and no climb sees it. `practice.json` is for judges inside a climb. |
@@ -32,6 +35,7 @@ All names and figures in the tasks are made up. Each task has one real, shipped 
 ## Use
 
 ```
+node evals/hill-climb/climb.mjs payback --arm baseline --out climbs
 node evals/hill-climb/walk.mjs final.html --task evals/hill-climb/tasks/payback/walk.json --out bundles/a
 node evals/hill-climb/judge.mjs pair bundles/a bundles/b --task evals/hill-climb/tasks/payback/brief.md --out a-b.json
 node evals/hill-climb/judge.mjs score bundles/a --task evals/hill-climb/tasks/payback/brief.md --out a-score.json

@@ -1,0 +1,29 @@
+[
+  {
+    "find": ["   9 look like. \"Spacing matches the reference within a few pixels\" is a criterion. \"Polished\" is not."],
+    "replace": [
+      "   9 look like. \"Spacing matches the reference within a few pixels\" is a criterion. \"Polished\" is not.",
+      "   Add an anchor for a 10: open the references and write down, for each criterion, what the best of them does",
+      "   that an ordinary good version does not. A 10 is as good as that, in a way that suits this subject."
+    ]
+  },
+  {
+    "find": ["4. **References.** The target the judge compares against, when there is one: mockups, screenshots of the", "   product you are matching, a gold answer."],
+    "replace": [
+      "4. **References.** The target the judge compares against, when there is one: mockups, screenshots of the",
+      "   product you are matching, a gold answer. With no target, use two or three excellent finished pieces of the",
+      "   same kind on other subjects. They set the standard. They are not a template to copy."
+    ]
+  },
+  {
+    "find": ["   would let a criterion sink a little every round. Otherwise revert. Checkpoint every accepted change."],
+    "replace": [
+      "   would let a criterion sink a little every round. Otherwise revert. Checkpoint every accepted change.",
+      "   **Near the top, compare instead.** Scores bunch up there and stop telling good from better. Once the total,",
+      "   or the criterion you are working on, is above 8 in the current best, accept a change only when it wins a",
+      "   blind comparison against the current best in both orders. The brief is in",
+      "   [reference/compare-brief.md](reference/compare-brief.md). The scores still say what to work on, and the",
+      "   floors on the other criteria still hold."
+    ]
+  }
+]

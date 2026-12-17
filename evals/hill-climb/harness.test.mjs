@@ -1,11 +1,12 @@
 // node --test evals/hill-climb/harness.test.mjs      No model calls. Needs Chrome or Edge, and fails without one.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ARMS, applyEdits, buildSkill, layOut } from './climb.mjs';
 import { noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
 import { summarise } from './walk.mjs';
 
@@ -194,4 +195,51 @@ test('only the screen as it opens counts as plain stills', () => {
   const names = ['desktop-start.png', 'desktop-after-one.png', 'phone-start.png', 'phone-start-full.png', 'phone-after-one.png', 'phone-sheet-1.png', 'notes.txt'];
   assert.deepEqual(pickStills(names, 'stills'), ['desktop-start.png', 'phone-start-full.png']);
   assert.deepEqual(pickStills(names, 'full'), ['desktop-after-one.png', 'desktop-start.png', 'phone-sheet-1.png', 'phone-start-full.png']);
+});
+
+describe('running a climb', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-test-'));
+  after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
+  const skill = (arm) => { const to = join(dir, arm, 'skill'); buildSkill(arm, to); return { text: read(join(to, 'SKILL.md')), files: readdirSync(join(to, 'reference')).sort() }; };
+
+  test('every arm is the current skill plus its own change, and none ships the list of changes under test', () => {
+    const base = skill('baseline');
+    assert.deepEqual(base.files, ['isolated-agent-rules.md', 'judge-brief.md']);
+    for (const arm of ARMS.filter((a) => a !== 'baseline')) {
+      const { text, files } = skill(arm);
+      assert.notEqual(text, base.text, arm);
+      assert.ok(!files.includes('research.md'), arm);
+      for (const [, f] of text.matchAll(/\]\(reference\/([\w-]+\.md)\)/g)) assert.ok(files.includes(f), `${arm} links to ${f}`);
+    }
+  });
+
+  test('an edit that no longer fits the skill stops the run', () => {
+    assert.throws(() => applyEdits('one two', [{ find: 'three', replace: 'x' }]), /exactly once/);
+    assert.throws(() => applyEdits('one one', [{ find: 'one', replace: 'x' }]), /exactly once/);
+  });
+
+  test('a climb gets no scoring goals, only the use arm gets the practice goals, and its browser stays offline', () => {
+    for (const arm of ['baseline', 'use']) {
+      const cwd = join(dir, `run-${arm}`);
+      mkdirSync(cwd);
+      layOut(cwd, { task: 'payback', arm, rounds: 10 });
+      assert.deepEqual(readdirSync(join(cwd, 'work')).sort(), ['brief.md', 'facts.md', ...(arm === 'use' ? ['practice.json'] : []), 'start.html']);
+      assert.ok(!read(join(cwd, 'tools/drive.mjs')).includes("=== '--net'"));
+    }
+  });
+
+  test('stills are taken at both sizes and in a named state, and a state that cannot be reached is reported', () => {
+    writeFileSync(join(dir, 'p.html'), '<!doctype html><label>Price <input oninput="document.title=this.value"></label><button>Go</button>');
+    writeFileSync(join(dir, 's.json'), JSON.stringify([{ name: 'own', do: [['set', 'Price', '5'], ['click', 'Go']] }, { name: 'lost', do: [['click', 'Stop']] }]));
+    const r = spawnSync(process.execPath, [join(dir, 'run-baseline/tools/stills.mjs'), join(dir, 'p.html'), join(dir, 'shots'), join(dir, 's.json')], { encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /lost on phone: no control to click with the words "Stop"/);
+    assert.deepEqual(readdirSync(join(dir, 'shots')).sort(), ['laptop-full.png', 'laptop.png', 'own-laptop.png', 'own-phone.png', 'phone-full.png', 'phone.png']);
+  });
+
+  test('the file check passes an inline page and names what reaches outside', () => {
+    const check = (html) => { writeFileSync(join(dir, 'c.html'), html); return spawnSync(process.execPath, [join(here, 'climb-tools/check.mjs'), join(dir, 'c.html')], { encoding: 'utf8' }); };
+    assert.equal(check('<style>a{fill:url(#g)}</style><svg xmlns="http://www.w3.org/2000/svg"></svg><img src="data:image/png;base64,AA">').status, 0);
+    for (const bad of ['<link rel=stylesheet href="a.css">', '<script src="a.js"></script>', '<img src="a.png">', '<style>@import "a.css"</style>', '<style>a{background:url(a.png)}</style>', '<script>fetch("/x")</script>']) assert.equal(check(bad).status, 1, bad);
+  });
 });

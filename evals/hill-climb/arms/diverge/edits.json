@@ -1,0 +1,41 @@
+[
+  {
+    "find": ["## Phase C: climb", ""],
+    "replace": [
+      "## Phase C: start wide",
+      "",
+      "Small changes can only polish the approach the draft already has. Before round 1, look for a better one.",
+      "",
+      "1. **Name the approaches.** Write down at least 6 different ways to do the whole job: another structure,",
+      "   another main idea, another way in for the reader or user. Include some that you would not normally pick.",
+      "   Choose 3 that differ most from each other and from the starting version. A new colour scheme is not an",
+      "   approach.",
+      "2. **Build 3 whole versions**, one per approach, each complete and from scratch. Each builder gets the brief,",
+      "   the facts, the guardrails and its own approach. It does not see the starting version, the rubric or the",
+      "   other approaches. If you can run work in parallel, use one fresh agent each. If not, write them one",
+      "   after another, and finish each before you read the last one again.",
+      "3. **Check the guardrails**, then capture evidence and judge each version blind, exactly as in a round.",
+      "4. **Keep the best** of the 3 and the starting version, and score it twice more: the highest of several",
+      "   single scores is partly luck. The mean of its scores is the current best. The starting version stays if",
+      "   none beats it by more than the noise floor.",
+      "5. Log one row per version, named by its approach. None of this counts as a round. In the rounds, you may",
+      "   bring over one idea from a version that lost.",
+      "",
+      "## Phase D: climb",
+      ""
+    ]
+  },
+  {
+    "find": ["fix, or noise. Only the first is worth another round as it stands."],
+    "replace": [
+      "fix, or noise. Only the first is worth another round as it stands. For the next round, go wide once more:",
+      "build 3 whole versions as in Phase C, from approaches not tried yet, and tell each builder what the current",
+      "best gets right and what its judges still complain about. Judge them against the current best. This counts",
+      "as one round, and do it only once per climb."
+    ]
+  },
+  {
+    "find": ["## Phase D: confirm and hand back"],
+    "replace": ["## Phase E: confirm and hand back"]
+  }
+]

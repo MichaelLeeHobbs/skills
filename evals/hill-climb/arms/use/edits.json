@@ -1,0 +1,44 @@
+[
+  {
+    "find": ["   then from reported problems, then write some by hand. Invent the rest only to fill a gap you can name."],
+    "replace": [
+      "   then from reported problems, then write some by hand. Invent the rest only to fill a gap you can name.",
+      "   If people use the thing, stills show half of it. The other half is a **use record**: a fresh agent works",
+      "   through a list of goals as a first-time user and writes down what happened. The brief for it, and for the",
+      "   feature check, is in [reference/use-check.md](reference/use-check.md). Give the rubric one criterion on",
+      "   getting the goals done, scored from the use record, and one on having the right features for the job."
+    ]
+  },
+  {
+    "find": ["3. Record the baseline as the mean of the three scores. Score the held-back evidence the same way."],
+    "replace": [
+      "3. Record the baseline as the mean of the three scores. Score the held-back evidence the same way. Make one",
+      "   use record and run one feature check on the baseline before you score it."
+    ]
+  },
+  {
+    "find": ["1. **Pick the target.** Read the last judge's lowest criterion and its stated reasons. Work on that, and"],
+    "replace": [
+      "1. **Pick the target.** Read the last judge's lowest criterion and its stated reasons, the use record of the",
+      "   current best, and its last feature check. A goal that was missed or a need that is not met comes before",
+      "   looks, and adding or removing one feature is a valid round. Work on that, and"
+    ]
+  },
+  {
+    "find": ["4. **Capture evidence** exactly as framed."],
+    "replace": [
+      "4. **Capture evidence** exactly as framed, with a new use record by an agent that has seen no other version."
+    ]
+  },
+  {
+    "find": ["5. **Judge blind.** A fresh judge each time, given the rubric, references and evidence only. It does not"],
+    "replace": ["5. **Judge blind.** A fresh judge each time, given the rubric, references, stills and use record only. It does not"]
+  },
+  {
+    "find": ["   would let a criterion sink a little every round. Otherwise revert. Checkpoint every accepted change."],
+    "replace": [
+      "   would let a criterion sink a little every round. Otherwise revert. Checkpoint every accepted change, and",
+      "   run the feature check again on it."
+    ]
+  }
+]

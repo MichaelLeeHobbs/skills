@@ -104,12 +104,12 @@ export const CLIMB_PERMISSIONS = {
   // Read is left out on purpose: the agent may read its own folder without asking, and nothing beyond it.
   // Writes stay in the folder, and never in tools/, or the agent could write a script there and run it.
   tools: ['Write(./**)', 'Edit(./**)', 'Agent', 'Bash(node tools/*)'],
-  // Isolation rests on these denies, not on what the allow list happens to leave out: a deny beats an allow,
-  // so they still hold if someone widens tools to Bash(node *) or adds Read. Not `Bash(*..*)`: drive.mjs may type "Loading...".
+  // A deny beats an allow, so these still hold if the allow list grows: no climbing out of the folder, no Node flags
+  // (-e, --import), no writes into tools/. Not `Bash(*..*)`: drive.mjs may type "Loading...". They cannot stop
+  // `node x.txt` on a file the climb wrote (Node runs any extension), so only the allow list guards against that.
   deny: [
     'Write(./tools/**)', 'Edit(./tools/**)', 'ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell', 'ListAgents',
     'Bash(*../*)', 'Bash(*..\\*)', 'Bash(node -*)',
-    ...['mjs', 'js', 'cjs'].flatMap((x) => [`Write(./**/*.${x})`, `Edit(./**/*.${x})`]),
   ],
   // Path rules have no form for "outside the working directory", so reads and writes beyond it are blocked by setting.
   settings: { permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true } },

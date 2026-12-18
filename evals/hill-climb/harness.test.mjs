@@ -233,10 +233,9 @@ describe('a climb opens nothing outside its own folder', () => {
     }
   });
 
-  test('isolation rests on explicit denies and settings, which a wider allow list cannot undo', () => {
-    assert.deepEqual(CLIMB_PERMISSIONS.tools, ['Write(./**)', 'Edit(./**)', 'Agent', 'Bash(node tools/*)'], 'widening the allow list is a reviewed change: rerun the isolation probe');
-    for (const rule of ['Bash(*../*)', 'Bash(*..\\*)', 'Bash(node -*)', 'Write(./tools/**)', 'Edit(./tools/**)', 'PowerShell',
-      ...['mjs', 'js', 'cjs'].flatMap((x) => [`Write(./**/*.${x})`, `Edit(./**/*.${x})`])]) assert.ok(CLIMB_PERMISSIONS.deny.includes(rule), rule);
+  test('the allow list is pinned, and the denies and settings that do not depend on it are present', () => {
+    assert.deepEqual(CLIMB_PERMISSIONS.tools, ['Write(./**)', 'Edit(./**)', 'Agent', 'Bash(node tools/*)'], 'only this allow list stops `node <file the climb wrote>`: widening it is a reviewed change, rerun the isolation probe');
+    for (const rule of ['Bash(*../*)', 'Bash(*..\\*)', 'Bash(node -*)', 'Write(./tools/**)', 'Edit(./tools/**)', 'PowerShell']) assert.ok(CLIMB_PERMISSIONS.deny.includes(rule), rule);
     assert.deepEqual(CLIMB_PERMISSIONS.settings.permissions, { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true });
   });
 

@@ -316,10 +316,10 @@ async function serve(config) {
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('cannot reach browser')); });
   let id = 0, sid = null, dragData = null;
   const waiting = new Map();
-  function cdp(method, params = {}, s = sid) {
+  function cdp(method, params = {}, s = sid, ms = 20000) {
     return new Promise((res, rej) => {
       const k = ++id;
-      const timer = setTimeout(() => { waiting.delete(k); rej(new Error(method + ' timed out')); }, 20000);
+      const timer = setTimeout(() => { waiting.delete(k); rej(new Error(method + ' timed out')); }, ms);
       waiting.set(k, { res: (v) => { clearTimeout(timer); res(v); }, rej: (e) => { clearTimeout(timer); rej(e); } });
       ws.send(JSON.stringify({ id: k, method, params, ...(s ? { sessionId: s } : {}) }));
     });
@@ -538,7 +538,7 @@ async function serve(config) {
     return (says.length ? says.join('\n') + '\n' : '') + (await look());
   };
 
-  await cdp('Page.navigate', { url });
+  await cdp('Page.navigate', { url }, sid, net ? 60000 : 20000);
   await sleep(net ? 3500 : 900);
   await settle();
 
@@ -595,7 +595,7 @@ async function main() {
     writeFileSync(join(session, 'config.json'), JSON.stringify(cfg));
     const err = openSync(join(session, 'daemon.log'), 'w');
     spawn(process.execPath, [self, '__serve', '--session', session], { detached: true, stdio: ['ignore', err, err], windowsHide: true, cwd: dirname(session) }).unref();
-    for (let i = 0; i < 300; i++) { if (existsSync(info)) { console.log('open'); return; } await sleep(100); }
+    for (let i = 0, n = cfg.net ? 750 : 300; i < n; i++) { if (existsSync(info)) { console.log('open'); return; } await sleep(100); }
     console.error('did not start: ' + readFileSync(join(session, 'daemon.log'), 'utf8').slice(0, 400));
     process.exit(1);
   }

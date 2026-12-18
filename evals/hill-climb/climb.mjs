@@ -52,6 +52,7 @@ Tools:
 - \`node tools/stills.mjs <page.html> <out folder> [states.json]\` takes the same stills every time, on a laptop and on a phone, and can put the page in a named state first. The top of the file explains the states. Judges get these files.
 - \`node tools/drive.mjs\` opens a page in a real browser and works it like a person. The top of the file lists the commands. Close what you open.
 - \`node tools/check.mjs <page.html>\` checks that the page is one self-contained file.
+Run them exactly so, from this folder: \`node tools/<name>.mjs\`. An absolute path to a tool, any other program, and \`node -e\` are refused.
 
 Rules for this run:
 - Nobody can answer questions. The owner has approved in advance whatever frame you write: write it to frame.md, then carry on without waiting.

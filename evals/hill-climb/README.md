@@ -40,7 +40,7 @@ All names and figures in the tasks are made up. Each task has one real, shipped 
 
 ## Exemplars
 
-An exemplar is walked like a finished screen, with its own copy of the task's goal list rewritten for its data, and with the network on. A pair judgement against it takes `--exemplar`, which marks the result advisory: the judges named most phase 2 exemplars from screenshots alone, so a win rate against one is not a verdict, and the owner's blind pick decides.
+An exemplar is walked like a finished screen, with its own copy of the task's goal list rewritten for its data, and with the network on. A pair judgement against it takes `--exemplar`, which marks the result advisory: the judges named most phase 2 exemplars from screenshots alone, so a win rate against one is not a verdict. The live exemplars also cannot run the tasks: they stop at a sign-up, or hold other data than the brief needs, so judges reading the brief mark them down. An exemplar is a reference for the owner's blind sense of look and feel, and no result stops on how often a climb beats one.
 
 ```
 node evals/hill-climb/walk.mjs https://example.com/tool --net --task <exemplar goals.json> --out bundles/ex
@@ -80,5 +80,6 @@ Add `--ledger costs.jsonl` to any of them to record what each call cost. Keep bu
 - **The overall pick is the result; the four lines explain it.** Both can come out "same", which is worth half a vote to each side.
 - **A pick gives a direction, never a size.** All four judgements took a side on a pair that a person had called the same. Judges also say whether the difference is clear or slight, and on known pairs they said clear only when something worked worse. Better looks and less clutter came out slight even where the person saw an improvement, so the size of those is for a person to say.
 - **Why "same" exists.** When the judges had to pick a side on every line, the overall winner won all four, whatever the real difference was. Allowed to say "same", they put the votes on the line where a defect had been planted.
+- **On complex screens the pair panel is advisory.** In the phase 2 pilot the panel picked the later version in all eight of the owner's blind pairs, including three the owner called the same, and agreed with the owner on five. Arms are compared on rubric scores, with the owner's blind picks on a sample of about eight pairs per wave.
 - **A score change smaller than the noise floor is not a change.** The floor is the spread of three scores of the same bundle, and never under 0.3.
 - **The walker cannot judge looks, and the judges do not touch the screen.** Motion, sound and how it feels under the finger are for a human.

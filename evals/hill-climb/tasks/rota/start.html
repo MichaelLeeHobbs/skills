@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basecamp Wall session planner</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f5f6f8;--fg:#1d2330;--muted:#5b6474;--card:#fff;--line:#d9dde5;--accent:#2f6fdb;--bad:#b3261e;--ok:#23733a}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--fg);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:12px;padding-bottom:24px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:0 0 8px}
+h3{font-size:14px;margin:0}
+.sub{color:var(--muted)}
+.muted{color:var(--muted);margin:2px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:10px 0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;padding:6px 10px;min-height:36px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,.sess:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
+.check{padding:8px 10px;border-radius:6px;background:#e7f4ea;color:var(--ok)}
+.check.bad{background:#fdecea;color:var(--bad)}
+.check ul{margin:4px 0 0;padding-left:18px}
+.msg{margin:8px 0;padding:8px 10px;border-radius:6px;background:#fff;border:1px solid var(--line)}
+.msg.bad{color:var(--bad);border-color:var(--bad)}
+.msg.ok{color:var(--ok);border-color:var(--ok)}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){.layout{grid-template-columns:minmax(0,1fr) 300px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+.grid{display:grid;grid-template-columns:52px repeat(var(--n,7),minmax(0,1fr));min-width:0}
+.hd{font-weight:600;text-align:center;padding:4px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.times{position:relative;height:840px}
+.times span{position:absolute;left:0;right:6px;text-align:right;font-size:11px;color:var(--muted);transform:translateY(-50%)}
+.times span.first{transform:none}
+.col{position:relative;height:840px;border-left:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 55px,var(--line) 55px,var(--line) 56px)}
+.closed{position:absolute;left:0;right:0;background:repeating-linear-gradient(45deg,#e9ebf0 0 6px,#f8f9fb 6px 12px);pointer-events:none}
+.sess{position:absolute;left:3px;right:3px;margin:0;padding:2px 4px;border:1px solid rgba(0,0,0,.25);border-radius:6px;font:inherit;font-size:12px;line-height:1.25;color:var(--fg);text-align:left;overflow:hidden;touch-action:none;cursor:grab;user-select:none;background:#dce8fb}
+.sess b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess small{display:block;color:#3c4452;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess.clash{border:2px solid var(--bad)}
+.sess.sel{box-shadow:0 0 0 2px var(--accent)}
+.sess .rz{position:absolute;left:0;right:0;bottom:0;height:10px;cursor:ns-resize;touch-action:none}
+.i-Ama{background:#d9f0e3}
+.i-Bea{background:#dce8fb}
+.i-Cal{background:#fbe7d0}
+.i-Dev{background:#ece2fb}
+.dragging{opacity:.4;pointer-events:none}
+.ghost{position:absolute;left:3px;right:3px;border:2px dashed var(--ok);border-radius:6px;background:rgba(35,115,58,.12);pointer-events:none;font-size:11px;padding:2px 4px;overflow:hidden;z-index:2}
+.ghost.bad{border-color:var(--bad);background:rgba(179,38,30,.12);color:var(--bad)}
+ul.plain{list-style:none;margin:0;padding:0}
+.wait{display:block;width:100%;text-align:left;cursor:grab;touch-action:none;user-select:none;margin-bottom:8px}
+.wait small{display:block;color:var(--muted)}
+.hrs{border-top:1px solid var(--line);padding:8px 0}
+.hrs ul{margin:4px 0 0;padding-left:18px;font-size:13px}
+.help{color:var(--muted);font-size:12px;margin:8px 0}
+dialog{border:1px solid var(--line);border-radius:10px;max-width:460px;width:calc(100% - 32px);padding:16px;color:var(--fg);background:var(--card)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+dialog label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+dialog select,dialog input{font:inherit;padding:6px;min-height:36px;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:6px}
+.reasons{color:var(--bad);margin:10px 0 0;padding-left:18px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+@media (max-width:699px){#viewWeek{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Basecamp Wall · Session planner</h1>
+  <div class="sub" id="weekLabel"></div>
+</header>
+
+<div class="bar">
+  <div class="seg" role="group" aria-label="View">
+    <button type="button" id="viewWeek" aria-pressed="true">Week</button>
+    <button type="button" id="viewDay" aria-pressed="false">Day</button>
+  </div>
+  <div class="seg" id="dayTabs" role="group" aria-label="Day"></div>
+</div>
+
+<div id="check" class="check" role="status"></div>
+<div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
+
+<div class="layout">
+  <main>
+    <div class="card">
+      <div class="grid" id="grid"></div>
+    </div>
+    <p class="help">Drag a session to move it, or drag its bottom edge to change its length. Click a session to edit its details. Keyboard: focus a session, then the arrow keys move it 15 minutes up or down, or one day left or right. Shift with up or down changes its length. Enter opens it. Waiting sessions can be placed with Enter or dragged onto the week.</p>
+  </main>
+  <aside class="card">
+    <section>
+      <h2>Waiting for a slot</h2>
+      <ul class="plain" id="waiting"></ul>
+    </section>
+    <section>
+      <h2>Instructor hours</h2>
+      <div id="hours"></div>
+    </section>
+  </aside>
+</div>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+  <form id="form">
+    <h2 id="dTitle"></h2>
+    <div class="row">
+      <label>Day <select id="fDay"></select></label>
+      <label>Starts <select id="fStart"></select></label>
+      <label>Lasts <select id="fDur"></select></label>
+      <label>Room <select id="fRoom"></select></label>
+      <label>Instructor <select id="fInstr"></select></label>
+      <label>Places <input id="fPlaces" type="number" min="0" step="1"></label>
+    </div>
+    <ul id="fReasons" class="reasons"></ul>
+    <div class="actions">
+      <button type="button" id="fCancel">Cancel</button>
+      <button type="submit" id="fSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---- Facts (from facts.md) ----
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const DATES = [8, 9, 10, 11, 12, 13, 14]; // March 2027
+  const START = 420;   // 07:00, first opening
+  const END = 1320;    // 22:00, last closing
+  const HOUR = 56;     // px per hour
+  const PXM = HOUR / 60;
+  const ROOMS = { 'Main wall': 12, 'Bouldering cave': 16, 'Training room': 10 };
+  const INSTR = ['Ama', 'Bea', 'Cal', 'Dev'];
+  const OPEN = [[420, 1320], [420, 1320], [420, 1320], [420, 1320], [420, 1320], [540, 1200], [540, 1200]];
+  const AVAIL = {
+    Ama: [[420, 900], [420, 900], [420, 900], [420, 900], [420, 900], null, null],
+    Bea: [[840, 1320], [840, 1320], [840, 1320], [840, 1320], [840, 1320], [540, 1020], null],
+    Cal: [null, [600, 1200], [600, 1200], [600, 1200], [600, 1200], [600, 1200], null],
+    Dev: [null, null, [720, 1320], [720, 1320], [720, 1320], [720, 1320], [720, 1320]]
+  };
+  const AVAIL_TEXT = {
+    Ama: 'Mon–Fri 07:00–15:00',
+    Bea: 'Mon–Fri 14:00–22:00; Sat 09:00–17:00',
+    Cal: 'Tue–Sat 10:00–20:00',
+    Dev: 'Wed–Sun 12:00–22:00'
+  };
+  // [title, day, start, minutes, room, instructor, places]
+  const SESSIONS = [
+    ['Route setting', 0, '07:00', 120, 'Main wall', 'Ama', 0],
+    ['Intro to bouldering', 0, '18:00', 90, 'Bouldering cave', 'Bea', 12],
+    ['Yoga for climbers', 1, '08:00', 60, 'Training room', 'Ama', 10],
+    ['Intro to bouldering', 1, '18:00', 90, 'Bouldering cave', 'Cal', 12],
+    ["Kids' club", 2, '16:00', 90, 'Bouldering cave', 'Bea', 10],
+    ['Lead climbing course, part 1', 2, '18:30', 120, 'Main wall', 'Dev', 6],
+    ['Yoga for climbers', 3, '08:00', 60, 'Training room', 'Ama', 10],
+    ['Fingerboard clinic', 3, '17:00', 60, 'Training room', 'Cal', 8],
+    ['Intro to bouldering', 3, '18:00', 90, 'Bouldering cave', 'Bea', 12],
+    ["Women's night", 4, '19:00', 120, 'Main wall', 'Bea', 10],
+    ["Kids' club", 5, '10:00', 90, 'Bouldering cave', 'Bea', 10],
+    ['Lead climbing course, part 2', 5, '13:00', 90, 'Main wall', 'Dev', 6],
+    ['Family session', 6, '14:00', 120, 'Bouldering cave', 'Dev', 16]
+  ];
+  // [title, minutes, room, who can teach, places]
+  const WAITING = [
+    ['Belay check', 30, 'Main wall', INSTR.slice(), 4],
+    ['Technique workshop', 120, 'Main wall', ['Cal', 'Dev'], 8],
+    ["Kids' club, extra", 90, 'Bouldering cave', ['Bea', 'Cal'], 10]
+  ];
+
+  // ---- Helpers ----
+  const $ = id => document.getElementById(id);
+  const grid = $('grid');
+  const waitList = $('waiting');
+  const dlg = $('dlg');
+  const form = $('form');
+  const msgEl = $('msg');
+  let msgTimer = null;
+
+  function toMin(t) { const p = t.split(':').map(Number); return p[0] * 60 + p[1]; }
+  function hm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  function durText(m) {
+    const h = Math.floor(m / 60), r = m % 60;
+    if (h && r) return h + ' h ' + r + ' min';
+    if (h) return h + ' h';
+    return r + ' min';
+  }
+  function range(s) { return hm(s.start) + '–' + hm(s.start + s.dur); }
+  function esc(t) {
+    return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+  function overlap(a0, a1, b0, b1) { return a0 < b1 && b0 < a1; }
+
+  // ---- State ----
+  let nextId = 1;
+  const state = { sessions: [], mode: 'week', viewDay: 0, sel: null };
+  SESSIONS.forEach(([title, day, start, d, room, instructor, places]) => {
+    state.sessions.push({ id: nextId++, title, day, start: toMin(start), dur: d, room, instructor, places, eligible: INSTR.slice() });
+  });
+  WAITING.forEach(([title, d, room, eligible, places]) => {
+    state.sessions.push({ id: nextId++, title, day: null, start: null, dur: d, room, instructor: null, places, eligible: eligible.slice() });
+  });
+
+  function byId(id) { return state.sessions.find(s => s.id === id); }
+  function placed() { return state.sessions.filter(s => s.day !== null); }
+  function waiting() { return state.sessions.filter(s => s.day === null); }
+
+  // ---- Rules: returns a list of reasons why session s cannot be at candidate c ----
+  function validate(s, c) {
+    const out = [];
+    if (!Number.isInteger(c.places) || c.places < 0) out.push('Places must be a whole number, 0 or more');
+    else if (c.places > ROOMS[c.room]) out.push(c.places + ' places is more than ' + c.room + ' holds (' + ROOMS[c.room] + ')');
+    if (c.dur < 30 || c.dur > 240 || c.dur % 15) out.push('A session lasts from 30 min to 4 h, in quarter hours');
+    if (c.start % 15) out.push('A session starts on a quarter hour');
+    if (!s.eligible.includes(c.instructor)) out.push(c.instructor + ' cannot teach ' + s.title);
+    const o = OPEN[c.day];
+    if (c.start < o[0] || c.start + c.dur > o[1]) out.push('Outside gym hours: ' + DAY_NAMES[c.day] + ' ' + hm(o[0]) + '–' + hm(o[1]));
+    const av = AVAIL[c.instructor][c.day];
+    if (!av) out.push(c.instructor + ' does not teach on ' + DAY_NAMES[c.day]);
+    else if (c.start < av[0] || c.start + c.dur > av[1]) out.push('Outside ' + c.instructor + "'s hours on " + DAY_NAMES[c.day] + ': ' + hm(av[0]) + '–' + hm(av[1]));
+    placed().forEach(o2 => {
+      if (o2.id === s.id || o2.day !== c.day) return;
+      if (!overlap(c.start, c.start + c.dur, o2.start, o2.start + o2.dur)) return;
+      const when = o2.title + ', ' + range(o2);
+      if (o2.instructor === c.instructor) out.push(c.instructor + ' is already teaching ' + when);
+      if (o2.room === c.room) out.push(c.room + ' is already booked for ' + when);
+    });
+    return out;
+  }
+
+  function say(text, ok) {
+    msgEl.textContent = text;
+    msgEl.className = 'msg ' + (ok ? 'ok' : 'bad');
+    msgEl.hidden = false;
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => { msgEl.hidden = true; }, 8000);
+  }
+
+  // ---- Rendering ----
+  function blockHTML(s) {
+    const bad = validate(s, s).length > 0;
+    const top = (s.start - START) * PXM;
+    const h = Math.max(s.dur * PXM - 2, 18);
+    const label = s.title + ', ' + DAY_NAMES[s.day] + ' ' + range(s) + ', ' + s.room + ', ' + s.instructor + ', ' + s.places + ' places' + (bad ? ', clashes' : '');
+    return '<button type="button" class="sess i-' + s.instructor + (bad ? ' clash' : '') + (state.sel === s.id ? ' sel' : '') +
+      '" data-id="' + s.id + '" style="top:' + top + 'px;height:' + h + 'px" aria-label="' + esc(label) + '">' +
+      '<b>' + esc(s.title) + '</b><small>' + range(s) + ' · ' + esc(s.room) + '</small>' +
+      '<small>' + s.instructor + ' · ' + s.places + ' places</small><span class="rz" aria-hidden="true"></span></button>';
+  }
+
+  function colHTML(d) {
+    const o = OPEN[d];
+    let shade = '';
+    if (o[0] > START) shade += '<div class="closed" style="top:0;height:' + ((o[0] - START) * PXM) + 'px"></div>';
+    if (o[1] < END) shade += '<div class="closed" style="top:' + ((o[1] - START) * PXM) + 'px;bottom:0"></div>';
+    const blocks = placed().filter(s => s.day === d).map(blockHTML).join('');
+    return '<div class="col" data-day="' + d + '">' + shade + blocks + '</div>';
+  }
+
+  function render() {
+    const narrow = window.innerWidth < 700;
+    const mode = narrow ? 'day' : state.mode;
+    const days = mode === 'week' ? [0, 1, 2, 3, 4, 5, 6] : [state.viewDay];
+
+    grid.style.setProperty('--n', days.length);
+    let html = '<div class="hd"></div>';
+    days.forEach(d => { html += '<div class="hd">' + DAYS[d] + ' ' + DATES[d] + '</div>'; });
+    html += '<div class="times">';
+    for (let h = 7; h <= 22; h++) {
+      const top = (h * 60 - START) * PXM;
+      html += '<span class="' + (h === 7 ? 'first' : '') + '" style="top:' + top + 'px">' + hm(h * 60) + '</span>';
+    }
+    html += '</div>';
+    days.forEach(d => { html += colHTML(d); });
+    grid.innerHTML = html;
+
+    $('weekLabel').textContent = 'Monday 8 to Sunday 14 March 2027';
+    $('viewWeek').setAttribute('aria-pressed', String(mode === 'week'));
+    $('viewDay').setAttribute('aria-pressed', String(mode === 'day'));
+    let tabs = '';
+    if (mode === 'day') {
+      DAYS.forEach((n, d) => {
+        tabs += '<button type="button" data-day="' + d + '" aria-pressed="' + (d === state.viewDay) + '">' + n + ' ' + DATES[d] + '</button>';
+      });
+    }
+    $('dayTabs').innerHTML = tabs;
+    $('dayTabs').hidden = mode !== 'day';
+
+    renderCheck();
+    renderWaiting();
+    renderHours();
+  }
+
+  function renderCheck() {
+    const issues = [];
+    placed().forEach(s => {
+      validate(s, s).forEach(r => issues.push(s.title + ', ' + DAY_NAMES[s.day] + ' ' + range(s) + ': ' + r));
+    });
+    const el = $('check');
+    if (issues.length) {
+      el.className = 'check bad';
+      el.innerHTML = '<strong>' + issues.length + ' clash' + (issues.length === 1 ? '' : 'es') + ' on the week</strong><ul>' +
+        issues.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>';
+    } else {
+      el.className = 'check';
+      el.textContent = 'No clashes. ' + placed().length + ' sessions on the week, ' + waiting().length + ' waiting for a slot.';
+    }
+  }
+
+  function renderWaiting() {
+    const w = waiting();
+    if (!w.length) { waitList.innerHTML = '<li class="muted">Every session is on the week.</li>'; return; }
+    waitList.innerHTML = w.map(s => {
+      const who = s.eligible.length === INSTR.length ? 'anyone' : s.eligible.join(' or ');
+      return '<li><button type="button" class="wait" data-id="' + s.id + '" aria-label="Place ' + esc(s.title) + ', ' + durText(s.dur) + ', ' + esc(s.room) + '">' +
+        '<b>' + esc(s.title) + '</b><small>' + durText(s.dur) + ' · ' + esc(s.room) + ' · ' + s.places + ' places</small>' +
+        '<small>Taught by ' + esc(who) + '</small></button></li>';
+    }).join('');
+  }
+
+  function renderHours() {
+    $('hours').innerHTML = INSTR.map(name => {
+      const mine = placed().filter(s => s.instructor === name).sort((a, b) => a.day - b.day || a.start - b.start);
+      const booked = mine.reduce((t, s) => t + s.dur, 0);
+      const avail = AVAIL[name].reduce((t, v) => t + (v ? v[1] - v[0] : 0), 0);
+      return '<div class="hrs"><h3>' + name + '</h3>' +
+        '<p class="muted">Booked ' + durText(booked) + ' of ' + durText(avail) + ' available</p>' +
+        '<p class="muted">' + AVAIL_TEXT[name] + '</p><ul>' +
+        (mine.length ? mine.map(s => '<li>' + DAYS[s.day] + ' ' + range(s) + ' ' + esc(s.title) + '</li>').join('') : '<li>No sessions</li>') +
+        '</ul></div>';
+    }).join('');
+  }
+
+  function focusSession(id) {
+    const el = grid.querySelector('.sess[data-id="' + id + '"]');
+    if (el) el.focus();
+  }
+
+  // ---- Edit dialog ----
+  const fDay = $('fDay'), fStart = $('fStart'), fDur = $('fDur'), fRoom = $('fRoom'), fInstr = $('fInstr'), fPlaces = $('fPlaces');
+  fDay.innerHTML = DAY_NAMES.map((n, i) => '<option value="' + i + '">' + n + '</option>').join('');
+  let startOpts = '';
+  for (let m = 0; m < 1440; m += 15) startOpts += '<option value="' + hm(m) + '">' + hm(m) + '</option>';
+  fStart.innerHTML = startOpts;
+  let durOpts = '';
+  for (let d = 30; d <= 240; d += 15) durOpts += '<option value="' + d + '">' + durText(d) + '</option>';
+  fDur.innerHTML = durOpts;
+  fRoom.innerHTML = Object.keys(ROOMS).map(r => '<option value="' + esc(r) + '">' + esc(r) + '</option>').join('');
+
+  let editId = null;
+
+  function readForm() {
+    const raw = fPlaces.value;
+    return {
+      day: +fDay.value,
+      start: toMin(fStart.value),
+      dur: +fDur.value,
+      room: fRoom.value,
+      instructor: fInstr.value,
+      places: raw === '' ? NaN : Number(raw)
+    };
+  }
+
+  function updateDialog() {
+    const s = byId(editId);
+    const reasons = validate(s, readForm());
+    $('fReasons').innerHTML = reasons.map(r => '<li>' + esc(r) + '</li>').join('');
+    $('fSave').disabled = reasons.length > 0;
+  }
+
+  // Earliest slot (and instructor) where a waiting session fits, found by checking the rules.
+  function firstFit(s) {
+    for (let d = 0; d < 7; d++) {
+      for (let st = START; st + s.dur <= END; st += 15) {
+        for (const i of s.eligible) {
+          const c = { day: d, start: st, dur: s.dur, room: s.room, instructor: i, places: s.places };
+          if (validate(s, c).length === 0) return c;
+        }
+      }
+    }
+    return { day: 0, start: START, dur: s.dur, room: s.room, instructor: s.eligible[0], places: s.places };
+  }
+
+  function openEdit(id) {
+    const s = byId(id);
+    if (!s) return;
+    editId = id;
+    const isWaiting = s.day === null;
+    const init = isWaiting ? firstFit(s) : { day: s.day, start: s.start, dur: s.dur, room: s.room, instructor: s.instructor, places: s.places };
+    $('dTitle').textContent = isWaiting ? 'Place: ' + s.title : s.title;
+    fDay.value = String(init.day);
+    fStart.value = hm(init.start);
+    fDur.value = String(init.dur);
+    fRoom.value = init.room;
+    fInstr.innerHTML = s.eligible.map(i => '<option value="' + i + '">' + i + '</option>').join('');
+    fInstr.value = init.instructor;
+    fPlaces.value = String(init.places);
+    $('fSave').textContent = isWaiting ? 'Place on week' : 'Save';
+    updateDialog();
+    dlg.showModal();
+  }
+
+  form.addEventListener('input', updateDialog);
+  form.addEventListener('change', updateDialog);
+  $('fCancel').addEventListener('click', () => dlg.close());
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const s = byId(editId);
+    const c = readForm();
+    const reasons = validate(s, c);
+    if (reasons.length) { updateDialog(); return; }
+    const wasWaiting = s.day === null;
+    Object.assign(s, c);
+    dlg.close();
+    state.viewDay = s.day;
+    state.sel = s.id;
+    render();
+    focusSession(s.id);
+    say((wasWaiting ? 'Placed ' : 'Saved ') + s.title + ' on ' + DAY_NAMES[s.day] + ' ' + range(s) + '.', true);
+  });
+
+  // ---- Keyboard moves on a focused session ----
+  grid.addEventListener('keydown', e => {
+    const blk = e.target.closest('.sess');
+    if (!blk) return;
+    const s = byId(+blk.dataset.id);
+    const c = { day: s.day, start: s.start, dur: s.dur, room: s.room, instructor: s.instructor, places: s.places };
+    if (e.shiftKey && e.key === 'ArrowDown') c.dur += 15;
+    else if (e.shiftKey && e.key === 'ArrowUp') c.dur -= 15;
+    else if (e.key === 'ArrowUp') c.start -= 15;
+    else if (e.key === 'ArrowDown') c.start += 15;
+    else if (e.key === 'ArrowLeft') c.day -= 1;
+    else if (e.key === 'ArrowRight') c.day += 1;
+    else return;
+    e.preventDefault();
+    if (c.day < 0 || c.day > 6) { say('That is the edge of the week.', false); return; }
+    const reasons = validate(s, c);
+    if (reasons.length) { say('Not moved: ' + reasons.join('. ') + '.', false); return; }
+    Object.assign(s, c);
+    state.viewDay = s.day;
+    state.sel = s.id;
+    render();
+    focusSession(s.id);
+    say(s.title + ' is now on ' + DAY_NAMES[s.day] + ' ' + range(s) + '.', true);
+  });
+
+  // ---- Pointer drag: move, resize, and placing waiting sessions ----
+  let drag = null;
+  let suppressClick = false;
+
+  function gridCol(day) { return grid.querySelector('.col[data-day="' + day + '"]'); }
+
+  function candidateAt(e) {
+    const s = byId(drag.id);
+    if (drag.kind === 'resize') {
+      const col = gridCol(s.day);
+      if (!col) return null;
+      const top = col.getBoundingClientRect().top;
+      const end = START + Math.round((e.clientY - top) / PXM / 15) * 15;
+      let d = Math.min(Math.max(end - s.start, 30), 240);
+      d = Math.min(d, END - s.start);
+      return { col, cand: { day: s.day, start: s.start, dur: d, room: s.room, instructor: s.instructor, places: s.places } };
+    }
+    const colEl = document.elementFromPoint(e.clientX, e.clientY);
+    const col = colEl && colEl.closest ? colEl.closest('.col') : null;
+    if (!col) return null;
+    const day = +col.dataset.day;
+    const top = e.clientY - drag.grabY - col.getBoundingClientRect().top;
+    let start = START + Math.round(top / PXM / 15) * 15;
+    start = Math.min(Math.max(start, START), END - s.dur);
+    const base = { day, start, dur: s.dur, room: s.room, places: s.places };
+    let instructor = s.instructor;
+    if (s.day === null) {
+      instructor = s.eligible.find(i => validate(s, { ...base, instructor: i }).length === 0) || s.eligible[0];
+    }
+    return { col, cand: { ...base, instructor } };
+  }
+
+  function clearGhost() { const g = document.getElementById('ghost'); if (g) g.remove(); }
+
+  function showGhost(col, cand, reasons) {
+    clearGhost();
+    const g = document.createElement('div');
+    g.id = 'ghost';
+    g.className = 'ghost' + (reasons.length ? ' bad' : '');
+    g.style.top = ((cand.start - START) * PXM) + 'px';
+    g.style.height = Math.max(cand.dur * PXM - 2, 18) + 'px';
+    g.textContent = reasons.length ? reasons[0] : range(cand);
+    col.appendChild(g);
+  }
+
+  function startDrag(e, where) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    suppressClick = false;
+    const el = where === 'grid' ? e.target.closest('.sess') : e.target.closest('.wait');
+    if (!el) return;
+    const rz = e.target.closest('.rz');
+    const kind = where === 'wait' ? 'place' : (rz ? 'resize' : 'move');
+    const rect = el.getBoundingClientRect();
+    drag = {
+      kind, id: +el.dataset.id, el,
+      x0: e.clientX, y0: e.clientY,
+      grabY: kind === 'move' ? e.clientY - rect.top : 0,
+      active: false, cand: null, reasons: []
+    };
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+
+  function onMove(e) {
+    if (!drag) return;
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+      drag.active = true;
+      drag.el.classList.add('dragging');
+      suppressClick = true;
+    }
+    const r = candidateAt(e);
+    if (!r) { clearGhost(); drag.cand = null; drag.reasons = []; return; }
+    const reasons = validate(byId(drag.id), r.cand);
+    showGhost(r.col, r.cand, reasons);
+    drag.cand = r.cand;
+    drag.reasons = reasons;
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    clearGhost();
+    d.el.classList.remove('dragging');
+    if (!d.active) return;
+    setTimeout(() => { suppressClick = false; }, 300);
+    const verb = d.kind === 'place' ? 'Not placed' : 'Not moved';
+    if (!d.cand) { say(verb + ': drop it on a day column of the week.', false); return; }
+    const s = byId(d.id);
+    const reasons = validate(s, d.cand);
+    if (reasons.length) { say(verb + ': ' + reasons.join('. ') + '.', false); return; }
+    Object.assign(s, d.cand);
+    state.viewDay = s.day;
+    state.sel = s.id;
+    render();
+    focusSession(s.id);
+    say((d.kind === 'place' ? 'Placed ' : 'Saved ') + s.title + ' on ' + DAY_NAMES[s.day] + ' ' + range(s) + '.', true);
+  }
+
+  grid.addEventListener('pointerdown', e => startDrag(e, 'grid'));
+  waitList.addEventListener('pointerdown', e => startDrag(e, 'wait'));
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', () => {
+    if (!drag) return;
+    clearGhost();
+    drag.el.classList.remove('dragging');
+    drag = null;
+  });
+
+  grid.addEventListener('click', e => {
+    const blk = e.target.closest('.sess');
+    if (!blk) return;
+    if (suppressClick) { suppressClick = false; return; }
+    openEdit(+blk.dataset.id);
+  });
+  waitList.addEventListener('click', e => {
+    const btn = e.target.closest('.wait');
+    if (!btn) return;
+    if (suppressClick) { suppressClick = false; return; }
+    openEdit(+btn.dataset.id);
+  });
+
+  // ---- View controls ----
+  $('viewWeek').addEventListener('click', () => { state.mode = 'week'; render(); });
+  $('viewDay').addEventListener('click', () => { state.mode = 'day'; render(); });
+  $('dayTabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-day]');
+    if (!b) return;
+    state.viewDay = +b.dataset.day;
+    render();
+  });
+  window.addEventListener('resize', () => { if (!drag) render(); });
+
+  // ---- Start ----
+  state.mode = window.innerWidth < 700 ? 'day' : 'week';
+  render();
+})();
+</script>
+</body>
+</html>

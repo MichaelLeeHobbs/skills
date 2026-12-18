@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flood claims explainer</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5c5a55;--line:#d9d5cc;--accent:#8a2b1e;--card:#ffffff;--hi:#f3ead8;--reg:#4a6b5d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--fg:#ecebe6;--muted:#a6a39b;--line:#3a3935;--accent:#e8917f;--card:#1f1f1d;--hi:#2e2a22;--reg:#7fa797;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.masthead{border-bottom:3px solid var(--accent);padding-block:14px 10px}
+.wrap{max-width:860px;margin:0 auto}
+.brand{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+nav.jump{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+nav.jump ul{list-style:none;margin:0 auto;padding:8px 0;display:flex;gap:4px;max-width:860px}
+nav.jump a{display:inline-block;padding:6px 10px;border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px}
+nav.jump a[aria-current="true"]{background:var(--hi);color:var(--accent);font-weight:600}
+nav.jump a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+main{max-width:860px;margin:0 auto;padding-block:8px 48px}
+section{padding-block:18px;border-bottom:1px solid var(--line);scroll-margin-top:60px}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:14px 0 10px}
+h2{font-size:22px;margin:0 0 10px;line-height:1.3}
+h3{font-size:17px;margin:16px 0 6px}
+p{margin:8px 0}
+.lede{font-size:18px}
+.muted{color:var(--muted)}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:26px;line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+.big{color:var(--accent)}
+.copy{font:inherit;font-size:14px;background:none;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:4px 10px;cursor:pointer;margin-top:4px}
+.copy:hover{border-color:var(--accent)}
+.limit-note{background:var(--card);border-left:4px solid var(--accent);padding:10px 12px;border-radius:4px;margin:12px 0}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--hi);position:sticky;top:0;font-weight:600}
+tr.hl td{background:var(--hi)}
+tr[id]{scroll-margin-top:110px}
+.num{text-align:right;white-space:nowrap}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;border:1px solid var(--line)}
+.tag.reg{color:var(--reg);border-color:var(--reg)}
+.tag.miss{color:var(--accent);border-color:var(--accent)}
+.tag.hail{color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0;align-items:flex-end}
+.controls label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:3px;min-width:0}
+select,input[type="text"]{font:inherit;font-size:15px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);max-width:100%}
+.steps{padding-left:22px}
+.steps li{margin:6px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.card h3{margin-top:0}
+.card a{color:var(--accent)}
+.timeline{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:10px;padding-bottom:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.yr{flex:1 0 14px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;background:none;border:none;padding:0;cursor:pointer;font:inherit;color:var(--fg);min-width:14px}
+.yr .bar{display:flex;flex-direction:column-reverse;width:100%}
+.yr .seg-reg{background:var(--reg);width:100%}
+.yr .seg-miss{background:var(--accent);width:100%}
+.yr.sel .bar{outline:2px solid var(--fg);outline-offset:1px}
+.yr-label{font-size:10px;color:var(--muted);text-align:center;height:16px;line-height:16px;writing-mode:vertical-rl;transform:rotate(180deg);margin:0 auto}
+.legend{font-size:13px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.result-box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:12px}
+.result-box ul{padding-left:20px;margin:6px 0}
+.live{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.glossary dt{font-weight:600;margin-top:8px}
+.glossary dd{margin:2px 0 0 0}
+footer{font-size:13px;color:var(--muted);margin-top:24px}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <p class="brand">The Wenmere Ledger · Data desk</p>
+  </div>
+</header>
+
+<nav class="jump" aria-label="Sections">
+  <ul class="wrap">
+    <li><a href="#answer">The answer</a></li>
+    <li><a href="#cases">Three cases</a></li>
+    <li><a href="#method">Method</a></li>
+    <li><a href="#events">All events</a></li>
+    <li><a href="#districts">Districts</a></li>
+    <li><a href="#years">Years</a></li>
+    <li><a href="#limits">Limits</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ul>
+</nav>
+
+<main class="wrap">
+
+<section id="answer">
+  <p class="brand muted">Finding</p>
+  <h1>The official flood register missed <span class="big" data-stat="missing">12</span> floods</h1>
+  <p class="lede">We read 28 years of home insurance claims, 1998 to 2025, and found <span data-stat="floods">31</span> floods. <span data-stat="inReg">19</span> are in the Wenmere Flood Register. <span data-stat="missing">12</span> are not. Other evidence confirms <span data-stat="confirmed">8</span> of those 12. The other <span data-stat="unconfirmed">4</span> have no other evidence either way.</p>
+  <div class="stat-grid">
+    <div class="stat"><b data-stat="floods">31</b><span>floods found in claims</span></div>
+    <div class="stat"><b data-stat="inReg">19</b><span>in the register</span></div>
+    <div class="stat"><b data-stat="missing">12</b><span>not in the register</span></div>
+    <div class="stat"><b data-stat="claimsMissing">264</b><span>claims in the 12 missed floods</span></div>
+    <div class="stat"><b data-stat="claimsReg">3,062</b><span>claims in the 19 registered floods</span></div>
+  </div>
+  <p>The missed floods were smaller. Each one had fewer claims than the registered floods, and most were in one district on one day.</p>
+  <p class="muted">How far to trust this: the method cannot see floods that damaged fewer than 12 insured homes in a district on one day, and it sees only the <span data-stat="uninsured">62</span>% of homes that are not insured with Wenmere Mutual. It can show that claims rose. It cannot show how deep a flood was. See <a href="#limits">Limits</a>.</p>
+  <button class="copy" data-copy="answer">Copy link to this part</button>
+</section>
+
+<section id="cases">
+  <h2>Three floods the register does not have</h2>
+  <p class="muted">Each case is one of the 12 missed floods. The number links to its row in the full table.</p>
+  <div class="cards">
+    <article class="card">
+      <h3>Corran, 21 July 2007</h3>
+      <p>A month after a flood that did make the register, a summer storm put the river over the footbridge at Corran Ford. The Courier ran a photograph. 41 claims over two days. The council's report for that summer lists only the June flood.</p>
+      <p><a href="#event-10">Event 10 in the table</a></p>
+    </article>
+    <article class="card">
+      <h3>Brayton Mill, 11 February 2011</h3>
+      <p>The gauge at Brayton weir recorded 74 mm of rain in a day. 39 claims, most from the streets below the weir. No report reached the council.</p>
+      <p><a href="#event-15">Event 15 in the table</a></p>
+    </article>
+    <article class="card">
+      <h3>Ashcombe, 17 August 2022</h3>
+      <p>A flash flood ran through the market square in under an hour. 26 claims in a day. Shopkeepers told the Courier nobody came to look.</p>
+      <p><a href="#event-31">Event 31 in the table</a></p>
+    </article>
+  </div>
+</section>
+
+<section id="method">
+  <h2>How the method works</h2>
+  <p>The question: can home insurance claims show floods that the official record missed? The council's register is made from reports at the time. Here is the method, one step at a time.</p>
+  <ol class="steps">
+    <li><strong>Count.</strong> Count water-damage claims for each district and each day.</li>
+    <li><strong>Flag.</strong> Flag a day in a district when its claims are at least 5 times the <a href="#glossary">median</a> of the 30 days before it, and at least 12. The median keeps one bad day from raising the bar much. The minimum of 12 stops a quiet district being flagged for 3 claims instead of none.</li>
+    <li><strong>Join.</strong> Join flagged days that fall within 3 days of each other, in the same or a neighbouring district, into one event.</li>
+    <li><strong>Check the register.</strong> An event is in the register when the register has a flood within 3 days of it in at least one of its districts.</li>
+    <li><strong>Look for other evidence.</strong> For events not in the register, look for 40 mm of rain or more in a day at a gauge in the district, a hail report, or a Wenmere Courier story about flooding within a week.</li>
+    <li><strong>Drop hail.</strong> Hail damages roofs and windows and shows up in claims the same way as a flood, so hail events are removed.</li>
+  </ol>
+  <div class="result-box">
+    <h3>What the steps gave</h3>
+    <ul>
+      <li><span data-stat="flaggedDays">64</span> flagged days, joined into <span data-stat="events">34</span> events.</li>
+      <li><span data-stat="hail">3</span> events were hail, leaving <span data-stat="floods">31</span> floods.</li>
+      <li><span data-stat="inReg">19</span> of the 31 are in the register. <span data-stat="missing">12</span> are not.</li>
+      <li>Of the 12, <span data-stat="confirmed">8</span> are confirmed another way: <span data-stat="courier">5</span> by Courier stories and <span data-stat="rain">3</span> by rain gauges. <span data-stat="unconfirmed">4</span> have no other evidence and stay unconfirmed.</li>
+      <li>Every flood in the register from 1998 to 2025 was found by the method.</li>
+    </ul>
+  </div>
+  <button class="copy" data-copy="method">Copy link to this part</button>
+</section>
+
+<section id="events">
+  <h2>All 34 events</h2>
+  <p class="muted">Each row is one event. Use the filters to narrow the list, or select a number to link to that event.</p>
+  <div class="controls">
+    <label>District
+      <select id="f-district"></select>
+    </label>
+    <label>Kind
+      <select id="f-kind">
+        <option value="all">All events</option>
+        <option value="reg">Floods in the register</option>
+        <option value="missing">Floods not in the register</option>
+        <option value="hail">Hail (not floods)</option>
+      </select>
+    </label>
+    <label>Year starts with
+      <input type="text" id="f-year" inputmode="numeric" maxlength="4" placeholder="e.g. 2007" style="width:9em">
+    </label>
+    <button class="copy" id="f-reset" type="button">Clear filters</button>
+  </div>
+  <p class="muted" id="f-status" aria-live="polite"></p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">First day</th>
+          <th scope="col">Districts</th>
+          <th scope="col" class="num">Days flagged</th>
+          <th scope="col" class="num">Most claims in a day</th>
+          <th scope="col" class="num">Claims in all</th>
+          <th scope="col">Kind</th>
+          <th scope="col">Other evidence</th>
+        </tr>
+      </thead>
+      <tbody id="ev-body"></tbody>
+    </table>
+  </div>
+  <button class="copy" data-copy="events">Copy link to this part</button>
+</section>
+
+<section id="districts">
+  <h2>Look up a district</h2>
+  <p class="muted">Homes and insured shares are from the district table. Event counts come from the table above.</p>
+  <div class="controls">
+    <label>District
+      <select id="d-select"></select>
+    </label>
+  </div>
+  <div class="result-box" id="d-result" aria-live="polite"></div>
+  <p class="muted">Across the valley, about <span data-stat="valleyShare">38</span>% of homes are insured with Wenmere Mutual.</p>
+  <button class="copy" data-copy="districts">Copy link to this part</button>
+</section>
+
+<section id="years">
+  <h2>Look up a year</h2>
+  <p class="muted">Each column is one year. Dark green is floods in the register. Red is floods not in the register. Hail is not shown. Select a year to list its events.</p>
+  <div class="timeline" id="timeline" role="group" aria-label="Floods by year"></div>
+  <div class="legend">
+    <span><span class="key" style="background:var(--reg)"></span>In the register</span>
+    <span><span class="key" style="background:var(--accent)"></span>Not in the register</span>
+  </div>
+  <div class="controls">
+    <label>Year
+      <select id="y-select"></select>
+    </label>
+  </div>
+  <div class="result-box" id="y-result" aria-live="polite"></div>
+  <button class="copy" data-copy="years">Copy link to this part</button>
+</section>
+
+<section id="limits">
+  <h2>What the data cannot say</h2>
+  <ul>
+    <li>Floods that damage fewer than 12 insured homes in a district on one day.</li>
+    <li>Homes not insured with Wenmere Mutual: about 62% of the valley. Renters often insure only their belongings, and many have no insurance.</li>
+    <li>Damage not claimed for: claims below the excess, or households afraid their premium will rise.</li>
+    <li>Boundaries: Brayton Mill and Corran were redrawn in 2011. Claims before then were moved to the new districts by postcode, which may place a few homes wrongly.</li>
+    <li>How deep a flood was, or how many homes it reached. The method shows only that claims rose.</li>
+  </ul>
+  <div class="limit-note">
+    <h3>Changing the threshold</h3>
+    <p>As reported in the published analysis, not recalculated on this page: changing the threshold from 5 times to 4 times finds 6 more events, all small. Changing it to 6 times loses 2 of the 12 missed floods.</p>
+  </div>
+  <button class="copy" data-copy="limits">Copy link to this part</button>
+</section>
+
+<section id="sources">
+  <h2>Sources and how to repeat the work</h2>
+  <ul>
+    <li><strong>Claims:</strong> Wenmere Mutual, every water-damage claim from 1 January 1998 to 31 December 2025: the day and the district. No names or addresses. 18,940 claims in all.</li>
+    <li><strong>Register:</strong> the Wenmere Flood Register, 1998 to 2025, published by the regional council.</li>
+    <li><strong>Checks:</strong> rain gauge records from the valley's river authority, hail reports from its three weather stations, and the archive of the Wenmere Courier.</li>
+  </ul>
+  <h3>Repeat it</h3>
+  <p>The claims table, the register as a table and the analysis code are published with the piece, so anyone can rerun the work.</p>
+  <button class="copy" data-copy="sources">Copy link to this part</button>
+</section>
+
+<section id="glossary">
+  <h2>Words you may not know</h2>
+  <dl class="glossary">
+    <dt>Median</dt>
+    <dd>The middle value when the numbers are put in order.</dd>
+    <dt>Excess</dt>
+    <dd>The part of a claim the household pays itself.</dd>
+    <dt>Register</dt>
+    <dd>The council's official list of floods.</dd>
+  </dl>
+  <footer>
+    <p>Reporting and analysis by the data desk of The Wenmere Ledger. Published 4 March 2027.</p>
+  </footer>
+</section>
+
+</main>
+
+<div class="live" id="live" aria-live="polite"></div>
+
+<script>
+(function () {
+  // ---- Data (from facts.md) ----
+  // kind: 'flood' or 'hail'. reg: true = in register, false = not, null = hail.
+  // ev: other evidence for missing floods: 'courier', 'rain', 'none'; '' otherwise.
+  var EVENTS = [
+    {n:1,d:'1998-10-27',ds:['Brayton Mill','Corran'],days:3,max:46,claims:98,cause:'flood',reg:true,ev:'',note:''},
+    {n:2,d:'1999-06-12',ds:['Eskby'],days:1,max:14,claims:14,cause:'flood',reg:false,ev:'none',note:''},
+    {n:3,d:'2000-11-03',ds:['Ashcombe','Brayton Mill','Dunsley'],days:4,max:133,claims:301,cause:'flood',reg:true,ev:'',note:''},
+    {n:4,d:'2000-11-29',ds:['Corran'],days:2,max:31,claims:52,cause:'flood',reg:true,ev:'',note:''},
+    {n:5,d:'2001-08-18',ds:['Dunsley'],days:1,max:19,claims:19,cause:'hail',reg:null,ev:'hail',note:'hail at Dunsley weather station'},
+    {n:6,d:'2002-07-30',ds:['Fellside'],days:2,max:22,claims:37,cause:'flood',reg:false,ev:'rain',note:'61 mm in 3 hours at Fellside Moor'},
+    {n:7,d:'2004-01-09',ds:['Brayton Mill'],days:2,max:27,claims:44,cause:'flood',reg:true,ev:'',note:''},
+    {n:8,d:'2005-09-14',ds:['Ashcombe'],days:1,max:16,claims:16,cause:'flood',reg:false,ev:'courier',note:'cellars flooded on Mill Lane'},
+    {n:9,d:'2007-06-25',ds:['Corran','Dunsley'],days:3,max:58,claims:121,cause:'flood',reg:true,ev:'',note:''},
+    {n:10,d:'2007-07-21',ds:['Corran'],days:2,max:24,claims:41,cause:'flood',reg:false,ev:'courier',note:'river over the footbridge at Corran Ford'},
+    {n:11,d:'2008-01-17',ds:['Eskby','Fellside'],days:2,max:29,claims:47,cause:'flood',reg:true,ev:'',note:''},
+    {n:12,d:'2009-05-26',ds:['Dunsley'],days:1,max:13,claims:13,cause:'flood',reg:false,ev:'none',note:''},
+    {n:13,d:'2009-11-19',ds:['Ashcombe','Brayton Mill','Corran','Dunsley'],days:5,max:212,claims:488,cause:'flood',reg:true,ev:'',note:''},
+    {n:14,d:'2010-08-03',ds:['Ashcombe'],days:1,max:21,claims:21,cause:'hail',reg:null,ev:'hail',note:'hail at Ashcombe weather station'},
+    {n:15,d:'2011-02-11',ds:['Brayton Mill'],days:2,max:25,claims:39,cause:'flood',reg:false,ev:'rain',note:'74 mm in a day at Brayton weir'},
+    {n:16,d:'2012-04-28',ds:['Dunsley','Eskby'],days:2,max:33,claims:58,cause:'flood',reg:true,ev:'',note:''},
+    {n:17,d:'2012-09-24',ds:['Corran'],days:1,max:18,claims:18,cause:'flood',reg:true,ev:'',note:''},
+    {n:18,d:'2012-11-21',ds:['Ashcombe'],days:2,max:37,claims:61,cause:'flood',reg:true,ev:'',note:''},
+    {n:19,d:'2013-07-05',ds:['Fellside'],days:1,max:12,claims:12,cause:'flood',reg:false,ev:'none',note:''},
+    {n:20,d:'2014-02-07',ds:['Ashcombe','Brayton Mill'],days:2,max:49,claims:83,cause:'flood',reg:true,ev:'',note:''},
+    {n:21,d:'2015-12-05',ds:['Ashcombe','Brayton Mill','Corran','Dunsley','Eskby'],days:4,max:268,claims:702,cause:'flood',reg:true,ev:'',note:''},
+    {n:22,d:'2015-12-26',ds:['Brayton Mill','Corran'],days:2,max:71,claims:119,cause:'flood',reg:true,ev:'',note:''},
+    {n:23,d:'2016-06-23',ds:['Dunsley'],days:1,max:17,claims:17,cause:'flood',reg:false,ev:'courier',note:'school closed by flooding on Dunsley Road'},
+    {n:24,d:'2017-08-09',ds:['Eskby'],days:1,max:15,claims:15,cause:'hail',reg:null,ev:'hail',note:'hail at Eskby weather station'},
+    {n:25,d:'2018-03-02',ds:['Corran'],days:1,max:14,claims:14,cause:'flood',reg:true,ev:'',note:''},
+    {n:26,d:'2019-06-10',ds:['Ashcombe','Dunsley'],days:2,max:41,claims:70,cause:'flood',reg:true,ev:'',note:''},
+    {n:27,d:'2019-11-08',ds:['Brayton Mill'],days:1,max:20,claims:20,cause:'flood',reg:false,ev:'rain',note:'58 mm in 6 hours at Brayton weir'},
+    {n:28,d:'2020-02-16',ds:['Ashcombe','Brayton Mill','Corran','Dunsley','Eskby','Fellside'],days:3,max:241,claims:590,cause:'flood',reg:true,ev:'',note:''},
+    {n:29,d:'2021-07-13',ds:['Fellside'],days:1,max:13,claims:13,cause:'flood',reg:false,ev:'none',note:''},
+    {n:30,d:'2021-10-30',ds:['Corran','Dunsley'],days:2,max:38,claims:66,cause:'flood',reg:true,ev:'',note:''},
+    {n:31,d:'2022-08-17',ds:['Ashcombe'],days:1,max:26,claims:26,cause:'flood',reg:false,ev:'courier',note:'flash flood through the market square'},
+    {n:32,d:'2023-10-20',ds:['Brayton Mill','Corran'],days:2,max:44,claims:79,cause:'flood',reg:true,ev:'',note:''},
+    {n:33,d:'2024-01-02',ds:['Eskby','Fellside'],days:2,max:30,claims:51,cause:'flood',reg:true,ev:'',note:''},
+    {n:34,d:'2025-09-06',ds:['Dunsley'],days:1,max:16,claims:16,cause:'flood',reg:false,ev:'courier',note:'houses on Beck Lane flooded'}
+  ];
+
+  var DISTRICTS = [
+    {name:'Ashcombe',homes:14200,share:41},
+    {name:'Brayton Mill',homes:9800,share:36},
+    {name:'Corran',homes:6100,share:44},
+    {name:'Dunsley',homes:11500,share:33},
+    {name:'Eskby',homes:4300,share:39},
+    {name:'Fellside',homes:3900,share:35}
+  ];
+
+  var FIRST_YEAR = 1998, LAST_YEAR = 2025;
+
+  // ---- Helpers ----
+  function $(sel) { return document.querySelector(sel); }
+  function fmt(n) { return Number(n).toLocaleString('en-GB'); }
+  function fmtDate(iso) {
+    var dt = new Date(iso + 'T00:00:00Z');
+    return dt.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
+  }
+  function yearOf(e) { return Number(e.d.slice(0, 4)); }
+  function isFlood(e) { return e.cause === 'flood'; }
+  function kindOf(e) { return e.cause === 'hail' ? 'hail' : (e.reg ? 'reg' : 'missing'); }
+  function kindLabel(e) {
+    if (e.cause === 'hail') return '<span class="tag hail">Hail</span>';
+    if (e.reg) return '<span class="tag reg">In register</span>';
+    return '<span class="tag miss">Not in register</span>';
+  }
+  function evidenceText(e) {
+    if (e.cause === 'hail') return 'Hail report: ' + e.note;
+    if (e.reg) return '—';
+    if (e.ev === 'courier') return 'Courier story: ' + e.note;
+    if (e.ev === 'rain') return 'Rain gauge: ' + e.note;
+    return 'None found';
+  }
+  function sum(list, key) { return list.reduce(function (t, e) { return t + e[key]; }, 0); }
+  function setLive(msg) { $('#live').textContent = msg; }
+
+  // ---- Computed results ----
+  var floods = EVENTS.filter(isFlood);
+  var hail = EVENTS.filter(function (e) { return !isFlood(e); });
+  var inReg = floods.filter(function (e) { return e.reg; });
+  var missing = floods.filter(function (e) { return !e.reg; });
+  var confirmed = missing.filter(function (e) { return e.ev !== 'none'; });
+  var unconfirmed = missing.filter(function (e) { return e.ev === 'none'; });
+  var courier = missing.filter(function (e) { return e.ev === 'courier'; });
+  var rain = missing.filter(function (e) { return e.ev === 'rain'; });
+  var flaggedDays = sum(EVENTS, 'days');
+
+  var totalHomes = DISTRICTS.reduce(function (t, d) { return t + d.homes; }, 0);
+  var insuredHomes = DISTRICTS.reduce(function (t, d) { return t + d.homes * d.share / 100; }, 0);
+  var valleyShare = Math.round(insuredHomes / totalHomes * 100);
+  var uninsured = 100 - valleyShare;
+
+  function setStat(key, value) {
+    var els = document.querySelectorAll('[data-stat="' + key + '"]');
+    for (var i = 0; i < els.length; i++) els[i].textContent = value;
+  }
+  setStat('events', EVENTS.length);
+  setStat('floods', floods.length);
+  setStat('hail', hail.length);
+  setStat('inReg', inReg.length);
+  setStat('missing', missing.length);
+  setStat('confirmed', confirmed.length);
+  setStat('unconfirmed', unconfirmed.length);
+  setStat('courier', courier.length);
+  setStat('rain', rain.length);
+  setStat('flaggedDays', flaggedDays);
+  setStat('claimsMissing', fmt(sum(missing, 'claims')));
+  setStat('claimsReg', fmt(sum(inReg, 'claims')));
+  setStat('valleyShare', valleyShare);
+  setStat('uninsured', uninsured);
+
+  // ---- Event table ----
+  var evFilterDistrict = $('#f-district');
+  var evFilterKind = $('#f-kind');
+  var evFilterYear = $('#f-year');
+  var evBody = $('#ev-body');
+  var evStatus = $('#f-status');
+
+  var districtNames = DISTRICTS.map(function (d) { return d.name; });
+  evFilterDistrict.innerHTML = '<option value="all">All districts</option>' +
+    districtNames.map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join('');
+
+  function renderEvents() {
+    var dist = evFilterDistrict.value;
+    var kind = evFilterKind.value;
+    var yr = evFilterYear.value.trim();
+    var rows = EVENTS.filter(function (e) {
+      return (dist === 'all' || e.ds.indexOf(dist) !== -1) &&
+             (kind === 'all' || kindOf(e) === kind) &&
+             (yr === '' || String(yearOf(e)).indexOf(yr) === 0);
+    });
+    evBody.innerHTML = rows.map(function (e) {
+      return '<tr id="event-' + e.n + '">' +
+        '<td class="num"><a href="#event-' + e.n + '">' + e.n + '</a></td>' +
+        '<td>' + fmtDate(e.d) + '</td>' +
+        '<td>' + e.ds.join(', ') + '</td>' +
+        '<td class="num">' + e.days + '</td>' +
+        '<td class="num">' + e.max + '</td>' +
+        '<td class="num">' + e.claims + '</td>' +
+        '<td>' + kindLabel(e) + '</td>' +
+        '<td>' + evidenceText(e) + '</td>' +
+        '</tr>';
+    }).join('');
+    evStatus.textContent = 'Showing ' + rows.length + ' of ' + EVENTS.length + ' events.';
+  }
+
+  [evFilterDistrict, evFilterKind].forEach(function (el) { el.addEventListener('change', renderEvents); });
+  evFilterYear.addEventListener('input', renderEvents);
+  $('#f-reset').addEventListener('click', function () {
+    evFilterDistrict.value = 'all';
+    evFilterKind.value = 'all';
+    evFilterYear.value = '';
+    renderEvents();
+  });
+
+  // ---- District lookup ----
+  var dSelect = $('#d-select');
+  dSelect.innerHTML = districtNames.map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join('');
+  function renderDistrict() {
+    var name = dSelect.value;
+    var d = DISTRICTS.filter(function (x) { return x.name === name; })[0];
+    var evs = EVENTS.filter(function (e) { return e.ds.indexOf(name) !== -1; });
+    var fl = evs.filter(isFlood);
+    var fReg = fl.filter(function (e) { return e.reg; }).length;
+    var fMiss = fl.filter(function (e) { return !e.reg; }).length;
+    var hl = evs.filter(function (e) { return !isFlood(e); }).length;
+    var claimsFl = sum(fl, 'claims');
+    var list = evs.length ? '<ul>' + evs.map(function (e) {
+      return '<li><a href="#event-' + e.n + '">' + fmtDate(e.d) + '</a> — ' +
+        (isFlood(e) ? (e.reg ? 'flood, in register' : 'flood, not in register') : 'hail') + '</li>';
+    }).join('') + '</ul>' : '<p>No flagged events in this district.</p>';
+    $('#d-result').innerHTML =
+      '<h3>' + d.name + '</h3>' +
+      '<p>Homes: ' + fmt(d.homes) + '. Insured with Wenmere Mutual: ' + d.share + '%, about ' + fmt(Math.round(d.homes * d.share / 100)) + ' homes.</p>' +
+      '<p>Floods found: ' + fl.length + ' (' + fReg + ' in the register, ' + fMiss + ' not). Hail events: ' + hl + '.</p>' +
+      '<p>Claims in its floods: ' + fmt(claimsFl) + '.</p>' +
+      '<h3>Events here</h3>' + list;
+  }
+  dSelect.addEventListener('change', renderDistrict);
+
+  // ---- Year lookup ----
+  var yearCounts = {};
+  for (var y = FIRST_YEAR; y <= LAST_YEAR; y++) yearCounts[y] = {reg: 0, miss: 0};
+  floods.forEach(function (e) {
+    if (e.reg) yearCounts[yearOf(e)].reg++; else yearCounts[yearOf(e)].miss++;
+  });
+  var maxYear = 1;
+  Object.keys(yearCounts).forEach(function (k) {
+    var c = yearCounts[k]; maxYear = Math.max(maxYear, c.reg + c.miss);
+  });
+
+  var timeline = $('#timeline');
+  var ySelect = $('#y-select');
+  var yOpts = [];
+  for (var yy = FIRST_YEAR; yy <= LAST_YEAR; yy++) yOpts.push('<option value="' + yy + '">' + yy + '</option>');
+  ySelect.innerHTML = yOpts.join('');
+
+  var tl = [];
+  for (var yr2 = FIRST_YEAR; yr2 <= LAST_YEAR; yr2++) {
+    var c = yearCounts[yr2];
+    var total = c.reg + c.miss;
+    var regH = (c.reg / maxYear * 100);
+    var missH = (c.miss / maxYear * 100);
+    tl.push('<button type="button" class="yr" data-year="' + yr2 + '" aria-label="' + yr2 + ': ' +
+      c.reg + ' in register, ' + c.miss + ' not in register"><span class="bar" style="height:' + (regH + missH) + '%">' +
+      (c.miss ? '<span class="seg-miss" style="height:' + (missH / (regH + missH) * 100) + '%"></span>' : '') +
+      (c.reg ? '<span class="seg-reg" style="height:' + (regH / (regH + missH) * 100) + '%"></span>' : '') +
+      '</span><span class="yr-label">' + (yr2 % 2 === 0 || yr2 === LAST_YEAR ? yr2 : '') + '</span></button>');
+  }
+  timeline.innerHTML = tl.join('');
+
+  function renderYear(year) {
+    ySelect.value = String(year);
+    var evs = EVENTS.filter(function (e) { return yearOf(e) === Number(year); });
+    var html = evs.length ? '<ul>' + evs.map(function (e) {
+      return '<li><a href="#event-' + e.n + '">' + fmtDate(e.d) + '</a>: ' + e.ds.join(', ') + ' — ' +
+        (isFlood(e) ? (e.reg ? 'flood, in register' : 'flood, not in register') : 'hail') + '</li>';
+    }).join('') + '</ul>' : '<p>No flagged events in ' + year + '.</p>';
+    $('#y-result').innerHTML = '<h3>' + year + '</h3>' + html;
+    document.querySelectorAll('.yr').forEach(function (b) {
+      var sel = b.getAttribute('data-year') === String(year);
+      b.classList.toggle('sel', sel);
+      b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+    });
+  }
+  timeline.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.yr');
+    if (b) renderYear(b.getAttribute('data-year'));
+  });
+  ySelect.addEventListener('change', function () { renderYear(ySelect.value); });
+
+  // ---- Copy links (N8) ----
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-copy]');
+    if (!b) return;
+    var id = b.getAttribute('data-copy');
+    var url = location.href.split('#')[0] + '#' + id;
+    var done = function () { setLive('Link copied'); b.textContent = 'Link copied'; setTimeout(function () { b.textContent = 'Copy link to this part'; }, 2000); };
+    var fail = function () { setLive('Could not copy. The link is ' + url); b.textContent = 'Copy failed: ' + url; };
+    try {
+      navigator.clipboard.writeText(url).then(done, fail);
+    } catch (err) {
+      fail();
+    }
+  });
+
+  // ---- Hash routing (jump and share) ----
+  function goToHash() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    var m = id.match(/^event-(\d+)$/);
+    if (m) {
+      evFilterDistrict.value = 'all';
+      evFilterKind.value = 'all';
+      evFilterYear.value = '';
+      renderEvents();
+    }
+    var el = document.getElementById(id);
+    if (!el) return;
+    document.querySelectorAll('tr.hl').forEach(function (r) { r.classList.remove('hl'); });
+    if (m) el.classList.add('hl');
+    el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', goToHash);
+
+  // ---- Nav: mark the section in view ----
+  var links = document.querySelectorAll('nav.jump a');
+  var sections = Array.prototype.map.call(links, function (a) { return document.querySelector(a.getAttribute('href')); });
+  function markNav() {
+    var current = -1;
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i] && sections[i].getBoundingClientRect().top <= 120) current = i;
+    }
+    for (var j = 0; j < links.length; j++) {
+      links[j].setAttribute('aria-current', j === current ? 'true' : 'false');
+    }
+  }
+  window.addEventListener('scroll', markNav, {passive: true});
+
+  // ---- Start ----
+  renderEvents();
+  renderDistrict();
+  renderYear(2025);
+  markNav();
+  goToHash();
+})();
+</script>
+</body>
+</html>

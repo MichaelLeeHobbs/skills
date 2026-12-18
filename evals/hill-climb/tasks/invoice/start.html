@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tallyworks invoice editor</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1d1b;background:#f4f3ef;color-scheme:light}
+header.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:#23313a;color:#fff}
+.brand{font-weight:700;font-size:18px}
+.brand span{font-weight:400}
+.inv-no{font-variant-numeric:tabular-nums;font-weight:600}
+main{max-width:1200px;margin:0 auto;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:#e7e1cf;color:#23313a;font-size:13px;font-weight:600;margin-left:6px}
+.pill.sent{background:#cfe8d5;color:#174d28}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+.panel{background:#fff;border:1px solid #d8d4c8;border-radius:8px;padding:14px;margin-bottom:16px;min-width:0}
+.panel h2{font-size:15px;margin:0 0 10px}
+.totals-panel{position:sticky;top:12px}
+@media (max-width:860px){.totals-panel{position:static}}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.grid2 .full{grid-column:1/-1}
+label{display:block;font-size:13px;color:#4a4a45;min-width:0}
+input,select{width:100%;font:inherit;font-size:15px;padding:7px 8px;border:1px solid #9b978a;border-radius:6px;background:#fff;color:inherit;margin-top:3px;min-width:0}
+input:focus,select:focus,button:focus{outline:2px solid #2d6cdf;outline-offset:1px}
+input:disabled,select:disabled{background:#f1efe9;color:#4a4a45}
+.bad{border-color:#b3261e!important;background:#fff4f2!important}
+button{font:inherit;font-size:14px;padding:7px 12px;border:1px solid #6b675c;border-radius:6px;background:#fff;color:inherit;cursor:pointer;min-height:36px}
+button.primary{background:#23313a;color:#fff;border-color:#23313a}
+button.danger{color:#b3261e}
+button:disabled{opacity:.5;cursor:not-allowed}
+button[hidden]{display:none}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset:disabled{opacity:1}
+.detail{margin-top:10px;font-size:14px;color:#302f2b}
+.note-text{font-size:13px;color:#5a5a52;margin:8px 0 0}
+.empty{color:#6b675c;margin:6px 0 10px}
+.line{display:grid;grid-template-columns:minmax(180px,1fr) 64px 72px 96px 72px 112px 96px 96px;gap:8px;align-items:end;padding:8px 0;border-bottom:1px solid #e6e3da}
+.line label{min-width:0}
+.line .acts{display:flex;gap:4px;justify-content:flex-end}
+.line .acts button{padding:4px 9px;min-height:34px}
+.line.head,.line.note{grid-template-columns:minmax(0,1fr) auto}
+.line.head input{font-weight:700}
+.line.note input{font-style:italic}
+.amt-cell .lbl{display:block;font-size:13px;color:#4a4a45}
+.amt{display:block;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;padding:7px 0}
+.code{display:block;font-size:12px;color:#6b675c;margin-top:2px}
+.adds{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:end}
+.adds label{flex:1 1 240px;min-width:0}
+.adds select{width:100%}
+@media (max-width:700px){
+  .line.item{grid-template-columns:1fr 1fr}
+  .line.item .desc,.line.item .acts{grid-column:1/-1}
+  .line.item .acts{justify-content:flex-start}
+  .adds button{flex:1 1 auto}
+}
+.trow{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-variant-numeric:tabular-nums}
+.trow.total{font-weight:700;border-top:2px solid #23313a;padding-top:8px;margin-top:6px;font-size:17px}
+.totals-panel label{margin:10px 0 2px}
+.errors{background:#fff4f2;border:1px solid #b3261e;color:#7a1b14;border-radius:8px;padding:10px 14px;margin-bottom:16px}
+.errors ul{margin:6px 0 0;padding-left:18px}
+.linkish{background:none;border:0;padding:0;color:#7a1b14;text-decoration:underline;min-height:0;text-align:left;cursor:pointer;font:inherit}
+.sent-note{background:#e6f2e9;border:1px solid #9ccaa8;color:#174d28;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-weight:600}
+.err-text{color:#b3261e;font-size:13px;margin:6px 0}
+.newcust{border-top:1px dashed #b9b5a8;margin-top:12px;padding-top:12px}
+.newcust h3{font-size:14px;margin:0 0 8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+#msg{color:#174d28;font-weight:600;margin-left:4px}
+.confirm{background:#fff;border:2px solid #23313a;border-radius:8px;padding:12px 14px;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.confirm p{margin:0;flex:1 1 260px}
+#preview{margin-top:16px}
+.doc{background:#fff;border:1px solid #d8d4c8;border-radius:8px;padding:20px;min-width:0}
+.doc-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:14px}
+.doc-meta{text-align:right}
+.bill{margin-bottom:14px}
+.wrap{overflow-x:auto}
+table.dt{width:100%;border-collapse:collapse;min-width:520px}
+.dt th,.dt td{padding:6px;border-bottom:1px solid #e6e3da;text-align:left;vertical-align:top}
+.dt thead th{border-bottom:2px solid #23313a}
+.dt .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dt tr.h th{background:#f4f3ef;padding-top:12px}
+.dt tr.n td{font-style:italic;color:#4a4a45}
+.tots{display:flex;justify-content:flex-end;margin-top:12px}
+table.tot{width:100%;max-width:340px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.tot td{padding:4px 6px}
+table.tot td.num{text-align:right}
+table.tot tr.grand td{font-weight:700;border-top:1px solid #23313a}
+.warn{background:#fff4f2;color:#7a1b14;border:1px solid #b3261e;border-radius:6px;padding:8px 10px}
+.rc{font-weight:600;margin-top:14px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Tallyworks <span>· Invoice editor</span></div>
+  <div><span class="inv-no" id="inv-no"></span><span class="pill" id="pill">Draft</span></div>
+</header>
+
+<main>
+  <div id="errors" class="errors" hidden tabindex="-1"></div>
+  <div id="sent-note" class="sent-note" hidden></div>
+
+  <fieldset id="form">
+    <div class="layout">
+      <div style="min-width:0">
+        <section class="panel">
+          <h2>Customer</h2>
+          <label>Customer
+            <select id="f-customer"></select>
+          </label>
+          <div id="newcust" class="newcust" hidden>
+            <h3>New customer</h3>
+            <div class="grid2">
+              <label>Name
+                <input id="nc-name" autocomplete="off">
+              </label>
+              <label>Contact (optional)
+                <input id="nc-contact" autocomplete="off">
+              </label>
+              <label class="full">Address
+                <input id="nc-address" autocomplete="off">
+              </label>
+              <label>Terms
+                <select id="nc-terms">
+                  <option value="d30" selected>30 days</option>
+                  <option value="d14">14 days</option>
+                  <option value="receipt">Due on receipt</option>
+                  <option value="eomf">End of the following month</option>
+                </select>
+              </label>
+              <label>Tax treatment
+                <select id="nc-tax">
+                  <option value="standard" selected>Standard</option>
+                  <option value="reverse">Reverse charge</option>
+                </select>
+              </label>
+            </div>
+            <p id="nc-error" class="err-text" hidden></p>
+            <div class="actions" style="margin-top:8px">
+              <button type="button" class="primary" id="nc-add">Add customer</button>
+              <button type="button" id="nc-cancel">Cancel</button>
+            </div>
+          </div>
+          <div id="cust-detail" class="detail"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Dates and terms</h2>
+          <div class="grid2">
+            <label>Invoice date
+              <input id="f-date" type="date">
+            </label>
+            <label>Terms for this invoice
+              <select id="f-terms"></select>
+            </label>
+          </div>
+          <p class="note-text">Due date: <strong id="due"></strong></p>
+        </section>
+
+        <section class="panel">
+          <h2>Lines</h2>
+          <div id="lines"></div>
+          <div class="adds">
+            <label>Add from price list
+              <select id="pick"></select>
+            </label>
+            <button type="button" id="add-free">Add free-text line</button>
+            <button type="button" id="add-head">Add heading</button>
+            <button type="button" id="add-note">Add note</button>
+          </div>
+        </section>
+      </div>
+
+      <aside class="panel totals-panel">
+        <h2>Totals</h2>
+        <div class="trow"><span>Subtotal</span><span id="t-sub"></span></div>
+        <div class="trow"><span>Discounts</span><span id="t-disc"></span></div>
+        <div id="t-tax"></div>
+        <div class="trow total"><span>Total</span><span id="t-total"></span></div>
+        <label>Deposit already paid (£)
+          <input id="f-deposit" inputmode="decimal" placeholder="0.00" autocomplete="off">
+        </label>
+        <div class="trow total"><span>Balance due</span><span id="t-bal"></span></div>
+      </aside>
+    </div>
+  </fieldset>
+
+  <div class="actions">
+    <button type="button" class="primary" id="btn-save">Save draft</button>
+    <button type="button" id="btn-send">Mark as sent</button>
+    <button type="button" id="btn-next" hidden>Start next invoice</button>
+    <button type="button" id="btn-preview">Preview as customer</button>
+    <span id="msg" role="status"></span>
+  </div>
+
+  <div id="confirm-send" class="confirm" hidden>
+    <p id="confirm-text"></p>
+    <button type="button" class="primary" id="btn-confirm">Yes, mark as sent</button>
+    <button type="button" id="btn-cancel">Cancel</button>
+  </div>
+
+  <section id="preview" hidden></section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var FIRM = { name: 'Larkspur Joinery Ltd', address: '4 Mill Yard, Ashby Fold AF3 2LT', taxNo: 'AF 482 1907 33' };
+  var TAX = { standard: { label: 'Standard 20%', pct: 20 }, reduced: { label: 'Reduced 5%', pct: 5 }, zero: { label: 'Zero 0%', pct: 0 } };
+  var TERMS = {
+    d30: { label: '30 days', days: 30 },
+    d14: { label: '14 days', days: 14 },
+    receipt: { label: 'Due on receipt', days: 0 },
+    eomf: { label: 'End of the following month', eom: true }
+  };
+  // Prices stored in pence.
+  var PRICES = [
+    { code: 'W-OSW', item: 'Oak sash window, made to measure', unit: 'each', price: 124000, tax: 'standard' },
+    { code: 'W-PCW', item: 'Painted casement window, made to measure', unit: 'each', price: 68000, tax: 'standard' },
+    { code: 'D-OFD', item: 'Oak front door, made to measure', unit: 'each', price: 185000, tax: 'standard' },
+    { code: 'D-INT', item: 'Internal door, fitted', unit: 'each', price: 31000, tax: 'standard' },
+    { code: 'S-STR', item: 'Softwood staircase, straight flight', unit: 'each', price: 240000, tax: 'standard' },
+    { code: 'K-BAS', item: 'Oak kitchen base unit', unit: 'each', price: 42000, tax: 'standard' },
+    { code: 'F-SKR', item: 'Oak skirting board', unit: 'metre', price: 1850, tax: 'standard' },
+    { code: 'F-ARC', item: 'Oak architrave set', unit: 'set', price: 4600, tax: 'standard' },
+    { code: 'L-DAY', item: 'Fitting, one joiner', unit: 'day', price: 28000, tax: 'standard' },
+    { code: 'L-HLF', item: 'Fitting, one joiner', unit: 'half day', price: 15000, tax: 'standard' },
+    { code: 'L-SRV', item: 'Site survey and measure', unit: 'each', price: 9500, tax: 'standard' },
+    { code: 'E-DRF', item: 'Draught-proofing', unit: 'window', price: 6500, tax: 'reduced' },
+    { code: 'E-SEC', item: 'Secondary glazing panel', unit: 'each', price: 21000, tax: 'reduced' },
+    { code: 'T-DEL', item: 'Delivery within 20 miles', unit: 'each', price: 4500, tax: 'standard' },
+    { code: 'T-WST', item: 'Waste removal', unit: 'load', price: 6000, tax: 'standard' }
+  ];
+  var SEED_CUSTOMERS = [
+    { id: 'c1', name: 'Hollins & Wray Architects', contact: 'Priya Hollins', address: '22 Canal Street, Ashby Fold AF1 4RD', terms: 'd30', tax: 'standard' },
+    { id: 'c2', name: 'Joan Okafor', contact: '', address: '9 Larch Close, Brindle AF7 1QS', terms: 'receipt', tax: 'standard' },
+    { id: 'c3', name: 'Ashby Fold Primary School', contact: 'Business manager', address: 'School Lane, Ashby Fold AF2 8NN', terms: 'd14', tax: 'standard' },
+    { id: 'c4', name: 'Brindle Housing Co-operative', contact: 'Tom Esk', address: '3 Station Row, Brindle AF7 3PL', terms: 'eomf', tax: 'standard' },
+    { id: 'c5', name: 'Vandermeer Interieur BV', contact: 'Lotte Vandermeer', address: 'Kade 14, 2311 AB Leidwijk, Netherlands', terms: 'd30', tax: 'reverse' }
+  ];
+  var KEY = 'tallyworks-invoice-editor-v1';
+
+  var state = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmt(p) {
+    var neg = p < 0; p = Math.abs(p);
+    var pounds = Math.floor(p / 100), pence = p % 100;
+    return (neg ? '-' : '') + '£' + pounds.toLocaleString('en-GB') + '.' + String(pence).padStart(2, '0');
+  }
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function invNo(n) { return 'INV-' + String(n).padStart(4, '0'); }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function parseISO(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function fmtDate(d) { return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); }
+
+  // Parsers. Each returns null when the text is not valid.
+  function parseMoney(s) {
+    var t = String(s == null ? '' : s).replace(/[£,\s]/g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+    return Math.round(Number(t) * 100);
+  }
+  function parseQty(s) {
+    var t = String(s == null ? '' : s).trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+    var n = Number(t);
+    return n > 0 ? Math.round(n * 100) : null; // hundredths
+  }
+  function parseDisc(s) {
+    var t = String(s == null ? '' : s).trim();
+    if (t === '') return 0;
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+    var n = Number(t);
+    return n <= 100 ? n : null;
+  }
+  function depPence(inv) {
+    return String(inv.deposit || '').trim() === '' ? 0 : parseMoney(inv.deposit);
+  }
+
+  function blankInv() {
+    return { num: state.nextNum, status: 'draft', customerId: '', date: todayISO(), terms: '', deposit: '', lines: [], sentOn: '' };
+  }
+  function cust() {
+    var id = state.inv.customerId;
+    for (var i = 0; i < state.customers.length; i++) if (state.customers[i].id === id) return state.customers[i];
+    return null;
+  }
+  function isRev() { var c = cust(); return !!c && c.tax === 'reverse'; }
+
+  function dueDate(inv, c) {
+    var base = parseISO(inv.date);
+    if (!base) return null;
+    var key = inv.terms || (c ? c.terms : '');
+    if (!key || !TERMS[key]) return null;
+    var t = TERMS[key];
+    if (t.eom) return new Date(base.getFullYear(), base.getMonth() + 2, 0);
+    return new Date(base.getFullYear(), base.getMonth(), base.getDate() + (t.days || 0));
+  }
+
+  // One line's figures, in pence. Invalid inputs count as 0 and are flagged.
+  function calc(l, rev) {
+    var qh = parseQty(l.qty), pp = parseMoney(l.price), d = parseDisc(l.disc);
+    var r = { qtyErr: qh === null, priceErr: pp === null, discErr: d === null, gross: 0, net: 0 };
+    if (qh !== null && pp !== null && d !== null) {
+      r.gross = Math.round(qh * pp / 100);
+      r.net = Math.round(qh * pp * (100 - d) / 10000 + 1e-9);
+    }
+    r.discount = r.gross - r.net;
+    r.rate = rev ? 'zero' : l.rate;
+    r.pct = TAX[r.rate].pct;
+    r.tax = Math.round(r.net * r.pct / 100 + 1e-9);
+    return r;
+  }
+
+  function computeAll() {
+    var inv = state.inv, c = cust(), rev = !!c && c.tax === 'reverse';
+    var res = { sub: 0, disc: 0, tax: 0, total: 0, byRate: {}, lines: [], dep: null, balance: null };
+    inv.lines.forEach(function (l, i) {
+      if (l.type !== 'item') { res.lines[i] = null; return; }
+      var r = calc(l, rev);
+      res.lines[i] = r;
+      res.sub += r.net;
+      res.disc += r.discount;
+      res.tax += r.tax;
+      res.byRate[r.pct] = (res.byRate[r.pct] || 0) + r.tax;
+    });
+    res.total = res.sub + res.tax;
+    res.dep = depPence(inv);
+    res.balance = res.dep === null ? null : res.total - res.dep;
+    return res;
+  }
+
+  function validate() {
+    var inv = state.inv, c = cust(), rev = !!c && c.tax === 'reverse', errs = [];
+    if (!c) errs.push({ id: 'f-customer', msg: 'Choose a customer. Their address, terms and tax treatment go on the invoice.' });
+    if (!parseISO(inv.date)) errs.push({ id: 'f-date', msg: 'Enter the invoice date.' });
+    var items = 0;
+    inv.lines.forEach(function (l, i) {
+      if (l.type !== 'item') return;
+      items++;
+      var n = i + 1, r = calc(l, rev);
+      if (!String(l.desc || '').trim()) errs.push({ id: 'l' + i + '-desc', msg: 'Line ' + n + ': add a description.' });
+      if (r.qtyErr) errs.push({ id: 'l' + i + '-qty', msg: 'Line ' + n + ': quantity must be above zero, with at most two decimal places.' });
+      if (r.priceErr) errs.push({ id: 'l' + i + '-price', msg: 'Line ' + n + ': unit price must be 0 or more, in pounds and pence.' });
+      if (r.discErr) errs.push({ id: 'l' + i + '-disc', msg: 'Line ' + n + ': discount must be from 0 to 100%.' });
+    });
+    if (!items) errs.push({ id: 'pick', msg: 'Add at least one line. An invoice with no lines has nothing to bill.' });
+    var dep = depPence(inv);
+    if (dep === null) errs.push({ id: 'f-deposit', msg: 'Deposit must be an amount in pounds, 0 or more.' });
+    else if (dep > computeAll().total) errs.push({ id: 'f-deposit', msg: 'Deposit cannot be more than the total, ' + fmt(computeAll().total) + '.' });
+    return errs;
+  }
+
+  function showErrors(errs) {
+    document.querySelectorAll('.bad').forEach(function (e) { e.classList.remove('bad'); });
+    var box = $('errors');
+    if (!errs.length) { box.hidden = true; box.innerHTML = ''; return true; }
+    errs.forEach(function (e) { var el = $(e.id); if (el) el.classList.add('bad'); });
+    box.innerHTML = '<strong>Not saved. Fix ' + errs.length + ' thing' + (errs.length > 1 ? 's' : '') + ' first:</strong><ul>' +
+      errs.map(function (e) { return '<li><button type="button" class="linkish" data-focus="' + esc(e.id) + '">' + esc(e.msg) + '</button></li>'; }).join('') +
+      '</ul>';
+    box.hidden = false;
+    box.focus();
+    return false;
+  }
+
+  function setMsg(t) { $('msg').textContent = t; }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage may be blocked */ }
+  }
+
+  // ---------- rendering ----------
+
+  function renderHeader() { $('inv-no').textContent = invNo(state.inv.num); }
+
+  function applyStatus() {
+    var inv = state.inv, sent = inv.status === 'sent';
+    $('form').disabled = sent;
+    var pill = $('pill');
+    pill.textContent = sent ? 'Sent ' + fmtDate(parseISO(inv.sentOn)) : 'Draft';
+    pill.className = 'pill' + (sent ? ' sent' : '');
+    $('sent-note').hidden = !sent;
+    $('sent-note').textContent = sent ? 'Sent on ' + fmtDate(parseISO(inv.sentOn)) + '. This invoice can no longer be edited.' : '';
+    $('btn-save').hidden = sent;
+    $('btn-send').hidden = sent;
+    $('btn-next').hidden = !sent;
+    $('confirm-send').hidden = true;
+  }
+
+  function renderCustomer() {
+    var inv = state.inv, c = cust();
+    var sel = $('f-customer');
+    sel.innerHTML = '<option value="">Choose a customer…</option>' +
+      state.customers.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') +
+      '<option value="__new">+ New customer…</option>';
+    sel.value = inv.customerId || '';
+
+    var tsel = $('f-terms');
+    tsel.innerHTML = '<option value="">' + (c ? 'Customer’s terms: ' + TERMS[c.terms].label : 'Customer’s terms') + '</option>' +
+      Object.keys(TERMS).map(function (k) { return '<option value="' + k + '">' + TERMS[k].label + '</option>'; }).join('');
+    tsel.value = inv.terms || '';
+
+    $('cust-detail').innerHTML = c
+      ? '<strong>' + esc(c.name) + '</strong><br>' + (c.contact ? esc(c.contact) + '<br>' : '') + esc(c.address) +
+        '<br>Terms: ' + esc(TERMS[c.terms].label) +
+        '<br>Tax: ' + (c.tax === 'reverse'
+          ? 'reverse charge. Every line is at 0%, and the invoice carries the reverse-charge wording.'
+          : 'standard')
+      : 'No customer chosen yet.';
+  }
+
+  function renderDates() {
+    var inv = state.inv, c = cust();
+    $('f-date').value = inv.date || '';
+    $('f-terms').value = inv.terms || '';
+    var d = dueDate(inv, c);
+    $('due').textContent = d ? fmtDate(d) : (!c && !inv.terms ? 'Choose a customer' : 'Enter a valid date');
+  }
+
+  function lineHTML(l, i, rev) {
+    var n = i + 1;
+    var acts = '<div class="acts">' +
+      '<button type="button" data-act="up" data-i="' + i + '" aria-label="Move line ' + n + ' up">↑</button>' +
+      '<button type="button" data-act="down" data-i="' + i + '" aria-label="Move line ' + n + ' down">↓</button>' +
+      '<button type="button" class="danger" data-act="del" data-i="' + i + '" aria-label="Delete line ' + n + '">✕</button>' +
+      '</div>';
+    if (l.type === 'heading') {
+      return '<div class="line head" data-i="' + i + '"><label>Heading' +
+        '<input id="l' + i + '-text" data-f="text" value="' + esc(l.text) + '" placeholder="e.g. Kitchen"></label>' + acts + '</div>';
+    }
+    if (l.type === 'note') {
+      return '<div class="line note" data-i="' + i + '"><label>Note (shown to the customer)' +
+        '<input id="l' + i + '-text" data-f="text" value="' + esc(l.text) + '" placeholder="e.g. Fitting starts after the survey"></label>' + acts + '</div>';
+    }
+    var r = calc(l, rev);
+    var rateOpts = Object.keys(TAX).map(function (k) {
+      var cur = rev ? 'zero' : l.rate;
+      return '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + TAX[k].label + '</option>';
+    }).join('');
+    return '<div class="line item" data-i="' + i + '">' +
+      '<label class="desc">Description<input id="l' + i + '-desc" data-f="desc" value="' + esc(l.desc) + '" autocomplete="off">' +
+        (l.code ? '<span class="code">' + esc(l.code) + '</span>' : '') + '</label>' +
+      '<label class="qty">Qty<input id="l' + i + '-qty" data-f="qty" inputmode="decimal" value="' + esc(l.qty) + '"></label>' +
+      '<label class="unit">Unit<input id="l' + i + '-unit" data-f="unit" value="' + esc(l.unit) + '"></label>' +
+      '<label class="price">Unit price £<input id="l' + i + '-price" data-f="price" inputmode="decimal" value="' + esc(l.price) + '"></label>' +
+      '<label class="disc">Disc %<input id="l' + i + '-disc" data-f="disc" inputmode="decimal" value="' + esc(l.disc) + '"></label>' +
+      '<label class="rate">Tax<select id="l' + i + '-rate" data-f="rate"' + (rev ? ' disabled' : '') + '>' + rateOpts + '</select></label>' +
+      '<div class="amt-cell"><span class="lbl">Amount</span><output class="amt" id="l' + i + '-amt">' + fmt(r.net) + '</output></div>' +
+      acts +
+      '</div>';
+  }
+
+  function renderLines() {
+    var rev = isRev(), box = $('lines'), lines = state.inv.lines;
+    if (!lines.length) {
+      box.innerHTML = '<p class="empty">No lines yet. Add one from the price list, or add a free-text line.</p>';
+    } else {
+      box.innerHTML = lines.map(function (l, i) { return lineHTML(l, i, rev); }).join('');
+    }
+    updateTotals();
+  }
+
+  function updateTotals() {
+    var inv = state.inv, r = computeAll();
+    inv.lines.forEach(function (l, i) {
+      if (l.type === 'item') {
+        var el = $('l' + i + '-amt');
+        if (el) el.textContent = fmt(r.lines[i].net);
+      }
+    });
+    $('t-sub').textContent = fmt(r.sub);
+    $('t-disc').textContent = '−' + fmt(r.disc);
+    var taxHTML = Object.keys(r.byRate).map(Number).sort(function (a, b) { return b - a; }).map(function (p) {
+      return '<div class="trow"><span>Tax at ' + p + '%</span><span>' + fmt(r.byRate[p]) + '</span></div>';
+    }).join('');
+    $('t-tax').innerHTML = taxHTML || '<div class="trow"><span>Tax</span><span>' + fmt(0) + '</span></div>';
+    $('t-total').textContent = fmt(r.total);
+    $('t-bal').textContent = r.balance === null ? '—' : fmt(r.balance);
+    if (!$('preview').hidden) $('preview').innerHTML = previewHTML();
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderCustomer();
+    renderDates();
+    renderLines();
+    applyStatus();
+    $('f-deposit').value = state.inv.deposit || '';
+  }
+
+  function previewHTML() {
+    var inv = state.inv, c = cust(), rev = !!c && c.tax === 'reverse';
+    var r = computeAll(), due = dueDate(inv, c), errs = validate();
+    var termKey = inv.terms || (c ? c.terms : '');
+    var dateTxt = parseISO(inv.date) ? fmtDate(parseISO(inv.date)) : '—';
+    var rows = '';
+    inv.lines.forEach(function (l, i) {
+      if (l.type === 'heading') { rows += '<tr class="h"><th colspan="7">' + esc(l.text) + '</th></tr>'; return; }
+      if (l.type === 'note') { rows += '<tr class="n"><td colspan="7">' + esc(l.text) + '</td></tr>'; return; }
+      var x = r.lines[i], pp = parseMoney(l.price), d = parseDisc(l.disc);
+      rows += '<tr><td>' + esc(l.desc) + (l.code ? '<br><small>' + esc(l.code) + '</small>' : '') + '</td>' +
+        '<td class="num">' + esc(l.qty) + '</td>' +
+        '<td>' + esc(l.unit) + '</td>' +
+        '<td class="num">' + (pp === null ? '—' : fmt(pp)) + '</td>' +
+        '<td class="num">' + (d === null ? '—' : d + '%') + '</td>' +
+        '<td class="num">' + x.pct + '%</td>' +
+        '<td class="num">' + fmt(x.net) + '</td></tr>';
+    });
+    var taxRows = Object.keys(r.byRate).map(Number).sort(function (a, b) { return b - a; }).map(function (p) {
+      return '<tr><td>Tax at ' + p + '%</td><td class="num">' + fmt(r.byRate[p]) + '</td></tr>';
+    }).join('');
+    return '<div class="doc">' +
+      (errs.length ? '<p class="warn">Not ready to save: ' + errs.length + ' problem' + (errs.length > 1 ? 's' : '') + ' to fix. The figures below may be incomplete.</p>' : '') +
+      '<div class="doc-head"><div><strong>' + esc(FIRM.name) + '</strong><br>' + esc(FIRM.address) + '<br>Tax number ' + esc(FIRM.taxNo) + '</div>' +
+      '<div class="doc-meta"><strong>Invoice ' + invNo(inv.num) + '</strong><br>Date: ' + dateTxt +
+      '<br>Terms: ' + (termKey ? esc(TERMS[termKey].label) : '—') +
+      '<br>Due: ' + (due ? fmtDate(due) : '—') +
+      '<br>Status: ' + (inv.status === 'sent' ? 'Sent' : 'Draft, not sent') + '</div></div>' +
+      '<div class="bill"><strong>Bill to</strong><br>' +
+      (c ? esc(c.name) + (c.contact ? '<br>' + esc(c.contact) : '') + '<br>' + esc(c.address) : 'No customer chosen') + '</div>' +
+      '<div class="wrap"><table class="dt"><thead><tr><th>Item</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit price</th><th class="num">Disc</th><th class="num">Tax</th><th class="num">Amount</th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="7">No lines</td></tr>') + '</tbody></table></div>' +
+      '<div class="tots"><table class="tot">' +
+      '<tr><td>Subtotal</td><td class="num">' + fmt(r.sub) + '</td></tr>' +
+      '<tr><td>Discounts</td><td class="num">−' + fmt(r.disc) + '</td></tr>' +
+      taxRows +
+      '<tr class="grand"><td>Total</td><td class="num">' + fmt(r.total) + '</td></tr>' +
+      '<tr><td>Deposit paid</td><td class="num">' + (r.dep === null ? '—' : '−' + fmt(r.dep)) + '</td></tr>' +
+      '<tr class="grand"><td>Balance due</td><td class="num">' + (r.balance === null ? '—' : fmt(r.balance)) + '</td></tr>' +
+      '</table></div>' +
+      (rev ? '<p class="rc">Reverse charge: the customer accounts for the tax.</p>' : '') +
+      '</div>';
+  }
+
+  // ---------- events ----------
+
+  // Price list options
+  function fillPickList() {
+    $('pick').innerHTML = '<option value="">Add from price list…</option>' +
+      PRICES.map(function (p) {
+        return '<option value="' + esc(p.code) + '">' + esc(p.code + ' · ' + p.item + ' · ' + p.unit + ' · ' + fmt(p.price)) + '</option>';
+      }).join('');
+  }
+
+  function focusEl(id) {
+    var el = $(id);
+    if (el && !el.disabled) { el.focus(); el.scrollIntoView({ block: 'center' }); }
+  }
+
+  $('pick').addEventListener('change', function (e) {
+    var code = e.target.value;
+    e.target.value = '';
+    if (!code) return;
+    var p = PRICES.filter(function (x) { return x.code === code; })[0];
+    if (!p) return;
+    state.inv.lines.push({ type: 'item', code: p.code, desc: p.item, qty: '1', unit: p.unit, price: (p.price / 100).toFixed(2), disc: '0', rate: p.tax });
+    renderLines();
+    focusEl('l' + (state.inv.lines.length - 1) + '-qty');
+  });
+  $('add-free').addEventListener('click', function () {
+    state.inv.lines.push({ type: 'item', code: '', desc: '', qty: '1', unit: 'each', price: '', disc: '0', rate: 'standard' });
+    renderLines();
+    focusEl('l' + (state.inv.lines.length - 1) + '-desc');
+  });
+  $('add-head').addEventListener('click', function () {
+    state.inv.lines.push({ type: 'heading', text: '' });
+    renderLines();
+    focusEl('l' + (state.inv.lines.length - 1) + '-text');
+  });
+  $('add-note').addEventListener('click', function () {
+    state.inv.lines.push({ type: 'note', text: '' });
+    renderLines();
+    focusEl('l' + (state.inv.lines.length - 1) + '-text');
+  });
+
+  function lineFieldInput(e) {
+    var row = e.target.closest('[data-i]');
+    var f = e.target.getAttribute('data-f');
+    if (!row || !f) return;
+    state.inv.lines[+row.getAttribute('data-i')][f] = e.target.value;
+    updateTotals();
+  }
+  $('lines').addEventListener('input', lineFieldInput);
+  $('lines').addEventListener('change', function (e) {
+    if (e.target.getAttribute('data-f') === 'price') {
+      var p = parseMoney(e.target.value);
+      if (p !== null) e.target.value = (p / 100).toFixed(2);
+    }
+    lineFieldInput(e);
+  });
+
+  $('lines').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]');
+    if (!b) return;
+    var act = b.getAttribute('data-act'), i = +b.getAttribute('data-i'), L = state.inv.lines;
+    if (act === 'del') {
+      L.splice(i, 1);
+      renderLines();
+      return;
+    }
+    var j = act === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= L.length) return;
+    var tmp = L[i]; L[i] = L[j]; L[j] = tmp;
+    renderLines();
+    var nb = $('lines').querySelector('button[data-act="' + act + '"][data-i="' + j + '"]');
+    if (nb) nb.focus();
+  });
+
+  // Customer
+  $('f-customer').addEventListener('change', function (e) {
+    if (e.target.value === '__new') {
+      $('newcust').hidden = false;
+      e.target.value = state.inv.customerId || '';
+      $('nc-name').focus();
+      return;
+    }
+    state.inv.customerId = e.target.value;
+    $('newcust').hidden = true;
+    renderAll();
+  });
+  $('nc-add').addEventListener('click', function () {
+    var name = $('nc-name').value.trim(), addr = $('nc-address').value.trim();
+    if (!name || !addr) {
+      $('nc-error').textContent = 'A new customer needs a name and an address.';
+      $('nc-error').hidden = false;
+      (name ? $('nc-address') : $('nc-name')).focus();
+      return;
+    }
+    var id = 'c' + Date.now().toString(36);
+    state.customers.push({
+      id: id, name: name, contact: $('nc-contact').value.trim(), address: addr,
+      terms: $('nc-terms').value, tax: $('nc-tax').value
+    });
+    state.inv.customerId = id;
+    $('nc-name').value = ''; $('nc-contact').value = ''; $('nc-address').value = '';
+    $('nc-terms').value = 'd30'; $('nc-tax').value = 'standard';
+    $('nc-error').hidden = true;
+    $('newcust').hidden = true;
+    renderAll();
+    setMsg('Customer added.');
+  });
+  $('nc-cancel').addEventListener('click', function () {
+    $('newcust').hidden = true;
+    $('nc-error').hidden = true;
+    $('f-customer').value = state.inv.customerId || '';
+  });
+
+  // Dates, terms, deposit
+  $('f-date').addEventListener('input', function (e) {
+    state.inv.date = e.target.value;
+    renderDates();
+    updateTotals();
+  });
+  $('f-terms').addEventListener('change', function (e) {
+    state.inv.terms = e.target.value;
+    renderDates();
+    updateTotals();
+  });
+  $('f-deposit').addEventListener('input', function (e) {
+    state.inv.deposit = e.target.value;
+    updateTotals();
+  });
+  $('f-deposit').addEventListener('change', function (e) {
+    var p = parseMoney(e.target.value);
+    if (p !== null && String(e.target.value).trim() !== '') {
+      e.target.value = (p / 100).toFixed(2);
+      state.inv.deposit = e.target.value;
+      updateTotals();
+    }
+  });
+
+  // Errors list: focus the field
+  $('errors').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-focus]');
+    if (b) focusEl(b.getAttribute('data-focus'));
+  });
+
+  // Actions
+  $('btn-save').addEventListener('click', function () {
+    var errs = validate();
+    if (!showErrors(errs)) { setMsg(''); return; }
+    save();
+    var t = new Date();
+    setMsg('Draft saved at ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()) + '.');
+  });
+
+  $('btn-send').addEventListener('click', function () {
+    var errs = validate();
+    if (!showErrors(errs)) { setMsg(''); return; }
+    $('confirm-text').textContent = 'Once sent, this invoice cannot be edited. Mark ' + invNo(state.inv.num) + ' as sent?';
+    $('confirm-send').hidden = false;
+    $('btn-confirm').focus();
+  });
+  $('btn-cancel').addEventListener('click', function () {
+    $('confirm-send').hidden = true;
+    $('btn-send').focus();
+  });
+  $('btn-confirm').addEventListener('click', function () {
+    var errs = validate();
+    if (!showErrors(errs)) { $('confirm-send').hidden = true; setMsg(''); return; }
+    var inv = state.inv;
+    inv.status = 'sent';
+    inv.sentOn = todayISO();
+    state.nextNum = Math.max(state.nextNum, inv.num + 1);
+    save();
+    renderAll();
+    setMsg(invNo(inv.num) + ' marked as sent.');
+  });
+
+  $('btn-next').addEventListener('click', function () {
+    state.inv = blankInv();
+    save();
+    renderAll();
+    setMsg('Started ' + invNo(state.inv.num) + '.');
+  });
+
+  $('btn-preview').addEventListener('click', function () {
+    var p = $('preview');
+    if (p.hidden) {
+      p.innerHTML = previewHTML();
+      p.hidden = false;
+      $('btn-preview').textContent = 'Hide preview';
+    } else {
+      p.hidden = true;
+      $('btn-preview').textContent = 'Preview as customer';
+    }
+  });
+
+  // ---------- start ----------
+  var fresh = { nextNum: 142, customers: SEED_CUSTOMERS.map(function (c) { return Object.assign({}, c); }), inv: null };
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { saved = null; }
+  state = (saved && saved.inv && Array.isArray(saved.customers) && typeof saved.nextNum === 'number') ? saved : fresh;
+  if (!state.inv) state.inv = blankInv();
+  fillPickList();
+  renderAll();
+})();
+</script>
+</body>
+</html>

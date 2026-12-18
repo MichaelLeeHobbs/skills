@@ -1,0 +1,10 @@
+{
+  "who": "You run a small design studio and pay a freelancer in the Philippines each month. She uses a mobile wallet, not a bank. You want her to get her full fee.",
+  "goals": [
+    { "id": "target", "say": "She invoiced you 20,000 Philippine pesos. Set it up so that she gets exactly that.", "expect": ["20[, ]?000"] },
+    { "id": "cheapest", "say": "Pay the cheapest way. Find out what you pay in dollars.", "expect": ["357\\.21"] },
+    { "id": "wallet", "say": "Her name is Maria Santos and her GCash number is 0917 123 4567.", "expect": ["0917 ?123 ?4567|09171234567"] },
+    { "id": "faster", "say": "She needs it today after all. Change how you pay, and find the new amount you pay.", "expect": ["359\\.56"] },
+    { "id": "send", "say": "Send it and keep the tracking reference.", "expect": ["FL-?\\d{8}"] }
+  ]
+}

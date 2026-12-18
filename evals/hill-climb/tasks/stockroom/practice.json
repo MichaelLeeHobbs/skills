@@ -1,0 +1,11 @@
+{
+  "who": "You help run the workshop's books once a month. You want the cables shelf right and the list tidy before the treasurer looks at it.",
+  "goals": [
+    { "id": "recount", "say": "The 5 mm brake housing was miscounted. There are 26 metres, not what the list says. Fix it.", "expect": ["\\b26\\b"] },
+    { "id": "cables", "say": "Find out what the cables shelf is worth now.", "expect": ["182\\.25"] },
+    { "id": "supplies", "say": "Find which workshop supplies are running short.", "expect": ["Degreaser"] },
+    { "id": "remove", "say": "The workshop no longer stocks freewheels. Remove that part.", "expect": [] },
+    { "id": "oops", "say": "The treasurer wants it kept for the records after all. Bring it back.", "expect": ["DT-307|Freewheel"] },
+    { "id": "orrin", "say": "Find out how many parts come from Orrin & Daughters.", "expect": [] }
+  ]
+}

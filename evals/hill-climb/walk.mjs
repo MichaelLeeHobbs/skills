@@ -1,10 +1,11 @@
 // Walks a first-time user through a screen and writes the evidence bundle the judges read.
 //
 //   node walk.mjs <screen: file, folder or url> --task <walk.json> --out <bundle folder>
-//                 [--model sonnet] [--only desktop|phone] [--net] [--init <file.js>] [--ledger <file.jsonl>] [--json]
+//                 [--model sonnet] [--only desktop|phone] [--net] [--init <file.js>] [--profile <dir>] [--ledger <file.jsonl>] [--json]
 //
 // The walker is told what it wants, never which control gives it. It sees screenshots and a list of what is on
-// screen, not the source. Exit 0 when every walk ran to its end, 1 when one did not, 2 on a usage error.
+// screen, not the source. --profile walks a screen behind a sign-in, from a profile signed in with drive.mjs signin.
+// Exit 0 when every walk ran to its end, 1 when one did not, 2 on a usage error.
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -140,7 +141,7 @@ async function walkOnce(way, o) {
   mkdirSync(join(cwd, 'tools'));
   copyFileSync(join(here, 'drive.mjs'), join(cwd, 'tools/drive.mjs'));
   const drive = (...a) => exec(process.execPath, ['tools/drive.mjs', ...a], { cwd, timeoutMs: 120000 });
-  const open = () => drive('open', o.screen, '--session', join(cwd, 'session'), '--size', sizeOf(way, o.task), ...WAYS[way].args, ...(o.net ? ['--net'] : []), ...(o.init ? ['--init', resolve(o.init)] : []));
+  const open = () => drive('open', o.screen, '--session', join(cwd, 'session'), '--size', sizeOf(way, o.task), ...WAYS[way].args, ...(o.net ? ['--net'] : []), ...(o.init ? ['--init', resolve(o.init)] : []), ...(o.profile ? ['--profile', resolve(o.profile)] : []));
   const bundle = resolve(o.out);
   mkdirSync(join(bundle, 'stills'), { recursive: true });
   const opened = await open();

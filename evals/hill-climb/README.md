@@ -8,7 +8,7 @@ It answers two questions stills cannot: what it is like to use a screen, and whe
 
 | File | What it does |
 |---|---|
-| `drive.mjs` | Opens a screen in headless Chrome and works it like a person: look, click, type, drag, scroll. Logs every action, and marks the ones that did nothing or that a field refused. Network off unless asked: every request goes to a proxy that refuses it, IP addresses and loopback included, except the screen's own local address. A climb's copy has no network flag, opens only files inside the climb's own folder, and serves them from that folder over a local server, so a page cannot load or go to a file outside it. |
+| `drive.mjs` | Opens a screen in headless Chrome and works it like a person: look, click, type, drag, scroll. Logs every action, and marks the ones that did nothing or that a field refused. Can open a copy of a signed-in browser profile, for a screen behind a sign-in. Network off unless asked: every request goes to a proxy that refuses it, IP addresses and loopback included, except the screen's own local address. A climb's copy has no network flag, opens only files inside the climb's own folder, and serves them from that folder over a local server, so a page cannot load or go to a file outside it. |
 | `walk.mjs` | Sends a first-time user through a task on a laptop and on a phone, and writes an evidence bundle: stills, the action log, counts and the user's own account. |
 | `judge.mjs` | Blind judges over those bundles. `pair` compares two versions, `score` applies the frozen rubric and measures its noise, `features` weighs each feature against the needs in the brief. |
 | `climb.mjs` | Runs one climb: a fresh agent follows one version of the skill on one task, in an empty folder with no network. |
@@ -25,12 +25,38 @@ Needs Node 22 or later, Chrome or Edge, and the `claude` command signed in. No p
 
 | Id | Screen | Role |
 |---|---|---|
-| `payback` | When does a computer pay for itself against a hosted AI model | climb |
-| `speed` | Feel how fast a model answers on a computer, two side by side | climb |
-| `retire` | Which countries would these savings last in | climb |
-| `poster` | Make and print a seasonal produce poster | held out: no climb until a change has passed on the other three |
+| `payback` | When does a computer pay for itself against a hosted AI model | phase 1 climb |
+| `speed` | Feel how fast a model answers on a computer, two side by side | phase 1 climb |
+| `retire` | Which countries would these savings last in | phase 1 climb |
+| `poster` | Make and print a seasonal produce poster | held out: no climb until a change has passed the screen step |
+| `transfer` | Send money abroad in steps: amount, payment, recipient details, review | phase 2 climb: tool, form |
+| `stockroom` | A parts list worked as a table: filter, sort, edit in place, change many, undo | phase 2 climb: tool, data table |
+| `rota` | Plan a week of classes on a calendar by dragging, with clashes shown | phase 2 climb: tool, drag |
+| `invoice` | Write an invoice: customer, priced lines, tax by rate, deposit, send | phase 2 climb: tool, business data entry |
+| `floods` | A long data-journalism explainer with navigation | phase 2 climb: information page |
+| `reservoirs` | A dashboard of reservoir levels, read at a glance | phase 2 climb: information page |
 
-All names and figures in the tasks are made up. Each task has one real, shipped screen as its quality bar. Those belong to other people, so they stay out of this repository, and no climb is shown them.
+All names and figures in the tasks are made up. Each task has one real, shipped screen as its quality bar, its exemplar. Those belong to other people: their copies, and the goal lists that walk them, stay out of this repository, and no climb is shown them.
+
+## Exemplars
+
+An exemplar is walked like a finished screen, with its own copy of the task's goal list rewritten for its data, and with the network on. A pair judgement against it takes `--exemplar`, which marks the result advisory: the judges named most phase 2 exemplars from screenshots alone, so a win rate against one is not a verdict, and the owner's blind pick decides.
+
+```
+node evals/hill-climb/walk.mjs https://example.com/tool --net --task <exemplar goals.json> --out bundles/ex
+node evals/hill-climb/judge.mjs pair bundles/a bundles/ex --exemplar --task evals/hill-climb/tasks/<id>/brief.md --out a-ex.json
+```
+
+### Screens behind a sign-in
+
+Some exemplars are reached only through an account. A person signs a dedicated browser profile in once, by hand, and walks then use it:
+
+```
+node evals/hill-climb/drive.mjs signin <profile folder> <sign-in url>
+node evals/hill-climb/walk.mjs <screen url> --net --profile <profile folder> --task <goals.json> --out bundles/ex
+```
+
+`signin` opens an ordinary browser window with no debugging port, so nothing typed there reaches the harness or a log. It runs only from a terminal, never inside a climb. Each walk opens a copy of the profile and deletes it at close, so walks never change the profile and several can run at once. When the site signs the profile out, run `signin` again. Keep the profile outside the repository, use an account made for this with nothing in it you would mind a walker changing, and close the sign-in browser before a walk: a profile open in a browser is refused.
 
 ## Use
 

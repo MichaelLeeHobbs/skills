@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -14,8 +14,9 @@ export function parseFlags(argv, booleans = []) {
   return out;
 }
 
-// Outside every repository, so a headless run picks up no instruction files.
-export const runFolder = (label) => mkdtempSync(join(tmpdir(), `hc-eval-${label}-`));
+// Outside every repository, so a headless run picks up no instruction files. The long form of the path, because a
+// Windows short name (MICHAE~1) in it puts the model's writes outside the folder its permissions name.
+export const runFolder = (label) => realpathSync.native(mkdtempSync(join(tmpdir(), `hc-eval-${label}-`)));
 
 export function dropFolder(dir) {
   try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* a browser can hold it a moment longer; the system clears temp */ }

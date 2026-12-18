@@ -1,7 +1,7 @@
 // node --test evals/hill-climb/harness.test.mjs      No model calls. Needs Chrome or Edge, and fails without one.
 import assert from 'node:assert/strict';
-import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -203,12 +203,15 @@ describe('a climb opens nothing outside its own folder', () => {
   });
   after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 
-  test('a path outside the folder, through a link or as a script to load first, is refused before a browser starts', () => {
-    for (const args of [[join(dir, 'outside.html')], ['../outside.html'], ['link/outside.html'], [join(here, 'tasks/payback/walk.json')], ['inside.html', '--init', '../outside.js'], ['https://example.com/']]) {
+  test('a path outside the folder, through a link or as a script to load first, a web address or a signed-in profile is refused before a browser starts', () => {
+    for (const args of [[join(dir, 'outside.html')], ['../outside.html'], ['link/outside.html'], [join(here, 'tasks/payback/walk.json')], ['inside.html', '--init', '../outside.js'], ['https://example.com/'], ['inside.html', '--profile', dir]]) {
       const r = drive('open', ...args);
       assert.equal(r.status, 1, args.join(' '));
-      assert.match(r.stdout + r.stderr, /outside this climb's folder|no web addresses/, args.join(' '));
+      assert.match(r.stdout + r.stderr, /outside this climb's folder|no web addresses|no signed-in profile/, args.join(' '));
     }
+    const signin = drive('signin', join(dir, 'profile'), 'https://example.com/');
+    assert.equal(signin.status, 1);
+    assert.match(signin.stderr, /a climb signs in nowhere/);
   });
 
   test('a page inside the folder can neither go to nor frame a file outside it', async () => {
@@ -247,6 +250,76 @@ describe('a climb opens nothing outside its own folder', () => {
     assert.notEqual(r.status, 0);
     assert.equal(r.error, undefined, 'it stopped on its own, before starting a browser');
     assert.match(r.stdout + r.stderr, /outside this climb's folder/);
+  });
+});
+
+describe('a walk behind a sign-in uses a copy of a signed-in profile', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-test-'));
+  const profile = join(dir, 'profile');
+  const run = (args) => new Promise((done) => execFile(process.execPath, [join(here, 'drive.mjs'), ...args], { encoding: 'utf8' }, (e, stdout, stderr) => done({ status: e ? e.code : 0, out: stdout + stderr })));
+  let server, base;
+  // /get shows what the profile holds, then overwrites it, so a walk that wrote back to the profile would show.
+  before(async () => {
+    server = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(req.url === '/set'
+      ? '<!doctype html><script>localStorage.setItem("who", "signed in as tester")</script><p id="done">set</p>'
+      : '<!doctype html><p id="who"></p><script>who.textContent = localStorage.getItem("who") ?? "signed out"; localStorage.setItem("who", "changed by a walk")</script>'));
+    base = await new Promise((r) => server.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${server.address().port}`)));
+  });
+  // The browser's crash handler can hold the profile a moment after the browser exits; the system clears temp.
+  after(() => { server.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* see above */ } });
+
+  // Stands in for a person signing in: a real browser on the profile, closed the way a person closes it.
+  async function signedInBrowser() {
+    const browser = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean).find((p) => existsSync(p));
+    const child = spawn(browser, ['--headless=new', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, base + '/set'], { stdio: 'ignore' });
+    let port;
+    for (let i = 0; i < 100 && !port; i++) { await new Promise((r) => setTimeout(r, 100)); try { port = read(join(profile, 'DevToolsActivePort')).split('\n'); } catch { /* not up yet */ } }
+    await new Promise((r) => setTimeout(r, 1500));
+    return { close: async () => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port[0]}${port[1]}`);
+      await new Promise((r) => { ws.onopen = r; });
+      ws.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+      await new Promise((r) => child.on('exit', r));
+    } };
+  }
+
+  test('a profile that is not one, or is open in a browser, is refused before a browser starts', async () => {
+    mkdirSync(join(dir, 'empty'));
+    const r = await run(['open', base + '/get', '--net', '--profile', join(dir, 'empty'), '--session', join(dir, 's0')]);
+    assert.equal(r.status, 1);
+    assert.match(r.out, /not a browser profile: sign it in first/);
+    const open = await signedInBrowser();
+    try {
+      const busy = await run(['open', base + '/get', '--net', '--profile', profile, '--session', join(dir, 's0')]);
+      assert.equal(busy.status, 1);
+      assert.match(busy.out, /open in a browser/);
+    } finally { await open.close(); }
+  });
+
+  test('two walks at once each see the sign-in, and neither changes the profile', async () => {
+    const sessions = [join(dir, 'a'), join(dir, 'b')];
+    const drive = (s, ...a) => run([...a, '--session', s]);
+    const who = async (s) => {
+      for (let i = 0; i < 40; i++) {
+        const seen = (await drive(s, 'text')).out.match(/signed in as tester|changed by a walk|signed out/)?.[0];
+        if (seen) return seen;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    };
+    try {
+      assert.equal((await drive(sessions[0], 'open', base + '/get', '--net', '--profile', profile)).status, 0);
+      assert.equal(await who(sessions[0]), 'signed in as tester');
+      assert.equal((await drive(sessions[1], 'open', base + '/get', '--net', '--profile', profile)).status, 0);
+      assert.equal(await who(sessions[1]), 'signed in as tester');
+    } finally { for (const s of sessions) await drive(s, 'close'); }
+    assert.equal((await drive(sessions[0], 'open', base + '/get', '--net', '--profile', profile)).status, 0);
+    try { assert.equal(await who(sessions[0]), 'signed in as tester'); } finally { await drive(sessions[0], 'close'); }
+  });
+
+  test('signing in needs a person at a terminal', () => {
+    const r = spawnSync(process.execPath, [join(here, 'drive.mjs'), 'signin', join(dir, 'new'), 'https://example.com/'], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /a person at a terminal/);
   });
 });
 
@@ -380,12 +453,30 @@ test('a same verdict is worth half to each side', () => {
 });
 
 test('a climb never practises on a goal it is scored on', () => {
-  for (const t of ['payback', 'speed', 'retire', 'poster']) {
+  for (const t of readdirSync(join(here, 'tasks'))) {
     const [held, practice] = ['walk.json', 'practice.json'].map((f) => JSON.parse(read(join(here, 'tasks', t, f))));
     assert.notEqual(held.who, practice.who);
     const shared = practice.goals.filter((g) => held.goals.some((h) => h.say === g.say) && g.say !== 'Print it.');
     assert.deepEqual(shared, [], t);
     for (const g of [...held.goals, ...practice.goals]) for (const p of g.expect) new RegExp(p, 'i');
+  }
+});
+
+test('every task has a brief, facts, a self-contained starting draft and goal lists, and the README lists it', () => {
+  const readme = read(join(here, 'README.md'));
+  for (const t of readdirSync(join(here, 'tasks'))) {
+    const at = (f) => join(here, 'tasks', t, f);
+    assert.deepEqual(readdirSync(join(here, 'tasks', t)).sort(), ['brief.md', 'facts.md', 'practice.json', 'start.html', 'walk.json'], t);
+    assert.match(read(at('brief.md')), /facts\.md/, t);
+    const check = spawnSync(process.execPath, [join(here, 'climb-tools/check.mjs'), at('start.html')], { encoding: 'utf8' });
+    assert.equal(check.status, 0, `${t}: ${check.stdout}`);
+    for (const f of ['walk.json', 'practice.json']) {
+      const { who, goals } = JSON.parse(read(at(f)));
+      assert.ok(who && goals.length, `${t}/${f}`);
+      assert.equal(new Set(goals.map((g) => g.id)).size, goals.length, `${t}/${f}: goal ids repeat`);
+      for (const g of goals) assert.ok(/^[a-z]+$/.test(g.id) && g.say && Array.isArray(g.expect), `${t}/${f}: ${g.id}`);
+    }
+    assert.match(readme, new RegExp('\\| `' + t + '` \\|'), `README lists ${t}`);
   }
 });
 
@@ -471,7 +562,7 @@ describe('running a climb', () => {
 
   test('the file check passes an inline page and names what reaches outside', () => {
     const check = (html) => { writeFileSync(join(dir, 'c.html'), html); return spawnSync(process.execPath, [join(here, 'climb-tools/check.mjs'), join(dir, 'c.html')], { encoding: 'utf8' }); };
-    assert.equal(check('<style>a{fill:url(#g)}</style><svg xmlns="http://www.w3.org/2000/svg"></svg><img src="data:image/png;base64,AA">').status, 0);
+    assert.equal(check('<style>a{fill:url(#g)}</style><svg xmlns="http://www.w3.org/2000/svg"></svg><img src="data:image/png;base64,AA"><script>a.href = URL.createObjectURL(blob)</script>').status, 0);
     for (const bad of ['<link rel=stylesheet href="a.css">', '<script src="a.js"></script>', '<img src="a.png">', '<style>@import "a.css"</style>', '<style>a{background:url(a.png)}</style>', '<script>fetch("/x")</script>']) assert.equal(check(bad).status, 1, bad);
   });
 });

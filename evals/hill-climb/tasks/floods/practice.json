@@ -1,0 +1,10 @@
+{
+  "who": "You are a councillor for one of the valley's districts and want to know what the story means for your ward before a meeting.",
+  "goals": [
+    { "id": "headline", "say": "Find the story's main finding in one sentence.", "expect": [] },
+    { "id": "ward", "say": "Your ward is Fellside. Find every flood the story found there.", "expect": ["2002-07-30|30 July 2002|July 30, 2002"] },
+    { "id": "hail", "say": "Find out why some events were dropped.", "expect": ["[Hh]ail"] },
+    { "id": "insured", "say": "Find out what share of homes in Fellside the claims cover.", "expect": ["35 ?%"] },
+    { "id": "repeat", "say": "Find out whether someone else could check this work.", "expect": [] }
+  ]
+}

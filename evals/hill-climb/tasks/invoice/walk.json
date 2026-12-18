@@ -1,0 +1,13 @@
+{
+  "who": "You run the office at the joinery firm and write a dozen invoices a week. This one is for a job that has just been finished, and you want it right first time.",
+  "goals": [
+    { "id": "customer", "say": "Start an invoice for Hollins & Wray Architects.", "expect": ["Hollins"] },
+    { "id": "date", "say": "Date it 15 March 2027, and find out when they have to pay by.", "expect": ["2027-04-14|14 Apr(il)? 2027|Apr(il)? 14,? 2027|14/04/2027"] },
+    { "id": "windows", "say": "Under a heading \"Ground floor\", bill 3 oak sash windows, with the 10% discount you agreed on them.", "expect": ["3[, ]?348\\.00"] },
+    { "id": "fitting", "say": "Add two days of fitting and draught-proofing for 4 windows.", "expect": ["560\\.00", "260\\.00"] },
+    { "id": "landing", "say": "Under a heading \"Landing\", add 6.5 metres of oak skirting board, then delivery.", "expect": ["120\\.25"] },
+    { "id": "tax", "say": "Find how much tax is on the invoice at each rate.", "expect": ["814\\.65", "13\\.00"] },
+    { "id": "deposit", "say": "They paid a £1,000 deposit last month. Record it and find what they still owe.", "expect": ["4[, ]?160\\.90"] },
+    { "id": "send", "say": "Check it the way the customer will see it, then mark it as sent.", "expect": [] }
+  ]
+}

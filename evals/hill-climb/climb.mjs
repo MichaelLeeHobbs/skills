@@ -100,12 +100,24 @@ export const finished = (text) => /^DONE rounds=\d+ accepted=\d+ stop=\w+/m.test
 // Says nothing about the work, so that it cannot help one version of the skill more than another.
 const CARRY_ON = 'Your last reply ended before the run was finished. Nobody will reply to you. Carry on with the procedure from where you are, until the stop rule is met and the DONE line is written. If an agent you started did not finish, start it again.';
 
-const step = (cwd, o, prompt, resume, paid) => ask({
-  model: 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
+export const CLIMB_PERMISSIONS = {
   // Read is left out on purpose: the agent may read its own folder without asking, and nothing beyond it.
   // Writes stay in the folder, and never in tools/, or the agent could write a script there and run it.
   tools: ['Write(./**)', 'Edit(./**)', 'Agent', 'Bash(node tools/*)'],
-  deny: ['Write(./tools/**)', 'Edit(./tools/**)', 'ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell', 'ListAgents'],
+  // Isolation rests on these denies, not on what the allow list happens to leave out: a deny beats an allow,
+  // so they still hold if someone widens tools to Bash(node *) or adds Read. Not `Bash(*..*)`: drive.mjs may type "Loading...".
+  deny: [
+    'Write(./tools/**)', 'Edit(./tools/**)', 'ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell', 'ListAgents',
+    'Bash(*../*)', 'Bash(*..\\*)', 'Bash(node -*)',
+    ...['mjs', 'js', 'cjs'].flatMap((x) => [`Write(./**/*.${x})`, `Edit(./**/*.${x})`]),
+  ],
+  // Path rules have no form for "outside the working directory", so reads and writes beyond it are blocked by setting.
+  settings: { permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true } },
+};
+
+const step = (cwd, o, prompt, resume, paid) => ask({
+  model: 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
+  ...CLIMB_PERMISSIONS,
   budget: Math.round((o.budget - paid) * 100) / 100, label: `climb ${o.name}`, ledger: o.ledger,
 });
 

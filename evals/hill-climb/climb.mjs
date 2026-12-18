@@ -100,12 +100,24 @@ export const finished = (text) => /^DONE rounds=\d+ accepted=\d+ stop=\w+/m.test
 // Says nothing about the work, so that it cannot help one version of the skill more than another.
 const CARRY_ON = 'Your last reply ended before the run was finished. Nobody will reply to you. Carry on with the procedure from where you are, until the stop rule is met and the DONE line is written. If an agent you started did not finish, start it again.';
 
-const step = (cwd, o, prompt, resume, paid) => ask({
-  model: 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
+export const CLIMB_PERMISSIONS = {
   // Read is left out on purpose: the agent may read its own folder without asking, and nothing beyond it.
   // Writes stay in the folder, and never in tools/, or the agent could write a script there and run it.
   tools: ['Write(./**)', 'Edit(./**)', 'Agent', 'Bash(node tools/*)'],
-  deny: ['Write(./tools/**)', 'Edit(./tools/**)', 'ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell', 'ListAgents'],
+  // A deny beats an allow, so these still hold if the allow list grows: no climbing out of the folder, no Node flags
+  // (-e, --import), no writes into tools/. Not `Bash(*..*)`: drive.mjs may type "Loading...". They cannot stop
+  // `node x.txt` on a file the climb wrote (Node runs any extension), so only the allow list guards against that.
+  deny: [
+    'Write(./tools/**)', 'Edit(./tools/**)', 'ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell', 'ListAgents',
+    'Bash(*../*)', 'Bash(*..\\*)', 'Bash(node -*)',
+  ],
+  // Path rules have no form for "outside the working directory", so reads and writes beyond it are blocked by setting.
+  settings: { permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true } },
+};
+
+const step = (cwd, o, prompt, resume, paid) => ask({
+  model: 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
+  ...CLIMB_PERMISSIONS,
   budget: Math.round((o.budget - paid) * 100) / 100, label: `climb ${o.name}`, ledger: o.ledger,
 });
 

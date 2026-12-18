@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ARMS, applyEdits, buildSkill, climb, finished, layOut } from './climb.mjs';
+import { ARMS, CLIMB_PERMISSIONS, applyEdits, buildSkill, climb, finished, layOut } from './climb.mjs';
 import { features, noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
 import { describe as describeWalk, summarise } from './walk.mjs';
 
@@ -231,6 +231,12 @@ describe('a climb opens nothing outside its own folder', () => {
         assert.match(t, want, page);
       } finally { drive('close'); }
     }
+  });
+
+  test('the allow list is pinned, and the denies and settings that do not depend on it are present', () => {
+    assert.deepEqual(CLIMB_PERMISSIONS.tools, ['Write(./**)', 'Edit(./**)', 'Agent', 'Bash(node tools/*)'], 'only this allow list stops `node <file the climb wrote>`: widening it is a reviewed change, rerun the isolation probe');
+    for (const rule of ['Bash(*../*)', 'Bash(*..\\*)', 'Bash(node -*)', 'Write(./tools/**)', 'Edit(./tools/**)', 'PowerShell']) assert.ok(CLIMB_PERMISSIONS.deny.includes(rule), rule);
+    assert.deepEqual(CLIMB_PERMISSIONS.settings.permissions, { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true });
   });
 
   test('a driver started by hand from settings the climb wrote refuses the same paths', () => {

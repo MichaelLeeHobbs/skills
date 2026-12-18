@@ -37,8 +37,8 @@ export function exec(cmd, args, { cwd, input, env, timeoutMs = 20 * 60 * 1000 } 
 
 // One headless call. A resumed session reports its cost since the start, so pass what is already paid for.
 // Every call appends its cost to the ledger, failed ones included.
-export async function ask({ model, prompt, cwd, tools = ['Read'], deny = [], budget, label, ledger, mode, timeoutMs, resume, paid = 0 }) {
-  const args = ['-p', ...(resume ? ['--resume', resume] : []), '--model', model, '--output-format', 'json', '--max-budget-usd', String(budget), '--setting-sources', 'project', '--disable-slash-commands', '--strict-mcp-config', ...(mode ? ['--permission-mode', mode] : []), '--disallowedTools', ['WebSearch', 'WebFetch', ...deny].join(','), '--allowedTools', tools.join(',')];
+export async function ask({ model, prompt, cwd, tools = ['Read'], deny = [], settings, budget, label, ledger, mode, timeoutMs, resume, paid = 0 }) {
+  const args = ['-p', ...(resume ? ['--resume', resume] : []), '--model', model, '--output-format', 'json', '--max-budget-usd', String(budget), '--setting-sources', 'project', ...(settings ? ['--settings', JSON.stringify(settings)] : []), '--disable-slash-commands', '--strict-mcp-config', ...(mode ? ['--permission-mode', mode] : []), '--disallowedTools', ['WebSearch', 'WebFetch', ...deny].join(','), '--allowedTools', tools.join(',')];
   const started = Date.now();
   const r = await exec(process.env.CLAUDE_BIN || 'claude', args, { cwd, input: prompt, timeoutMs, env: {
     CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',

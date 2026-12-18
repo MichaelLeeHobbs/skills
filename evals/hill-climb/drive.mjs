@@ -37,9 +37,11 @@ function flags(argv) {
 
 const isUrl = (t) => /^[a-z][a-z0-9+.-]+:/i.test(t);
 
+const climbRoot = () => realpathSync.native(resolve(dirname(self), '..'));
+
 // A path is checked after links are followed, so a link inside the folder cannot point out of it.
 function inClimbFolder(p) {
-  const root = realpathSync.native(resolve(dirname(self), '..'));
+  const root = climbRoot();
   let real;
   try { real = realpathSync.native(resolve(p)); } catch { throw new Error(`no such file: ${p}`); }
   const rel = relative(root, real);
@@ -51,9 +53,8 @@ function inClimbFolder(p) {
 function confine(cfg) {
   if (!CONFINED) return cfg;
   if (isUrl(cfg.target)) throw new Error('a climb opens its own files, no web addresses');
-  inClimbFolder(cfg.target.split('?')[0]);
-  if (cfg.init) inClimbFolder(cfg.init);
-  return { ...cfg, net: false };
+  const [path, query] = cfg.target.split('?');
+  return { ...cfg, target: inClimbFolder(path) + (query === undefined ? '' : '?' + query), init: cfg.init && inClimbFolder(cfg.init), net: false };
 }
 
 function findBrowser() {
@@ -223,9 +224,9 @@ function reportLeaving(net) {
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
-// A built app (a folder with index.html) loads ES modules, which browsers refuse over file://.
-function serveFolder(target) {
-  const [dir, query] = target.split('?');
+// A built app (a folder with index.html) loads ES modules, which browsers refuse over file://. A climb's page is always
+// served this way, because a page from file:// may load or navigate to any other local file, and one from http:// may not.
+function serveFolder(dir) {
   const root = resolve(dir);
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -234,26 +235,36 @@ function serveFolder(target) {
     if (CONFINED) try { inClimbFolder(file); } catch { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
   });
-  return new Promise((r) => server.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${server.address().port}/${query ? '?' + query : ''}`)));
+  return new Promise((r) => server.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${server.address().port}/`)));
 }
 
 // Offline sends every request through a proxy that hangs up at once, so a literal IP address fails as fast as a
-// host name does. Loopback goes through it too, except the folder server this driver started itself.
+// host name does. Loopback goes through it too, except the screen's own address when that is on this machine.
 async function offlineArgs(url) {
   const refuse = createTcpServer((s) => s.destroy());
   const port = await new Promise((r) => refuse.listen(0, '127.0.0.1', () => r(refuse.address().port)));
-  const own = /^http:\/\/127\.0\.0\.1:/.test(url) ? ';' + new URL(url).host : '';
+  const { protocol, hostname, host } = new URL(url);
+  const own = /^https?:$/.test(protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(hostname) ? ';' + host : '';
   return [
     `--proxy-server=http://127.0.0.1:${port}`, `--proxy-bypass-list=<-loopback>${own}`,
     '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
-    '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
+    '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost',
   ];
+}
+
+async function screenUrl(target) {
+  if (isUrl(target)) return target;
+  const [path, query] = target.split('?'), q = query === undefined ? '' : '?' + query;
+  const folder = statSync(path).isDirectory();
+  if (!CONFINED) return folder ? (await serveFolder(path)) + q : pathToFileURL(target).href;
+  const root = climbRoot(), rel = relative(root, path).split(sep).map(encodeURIComponent).join('/');
+  return (await serveFolder(root)) + (rel && folder ? rel + '/' : rel) + q;
 }
 
 async function serve(config) {
   const cfg = confine(config);
   const { target, session, size, phone, net, init } = cfg;
-  const url = isUrl(target) ? target : statSync(resolve(target.split('?')[0])).isDirectory() ? await serveFolder(target) : pathToFileURL(resolve(target)).href;
+  const url = await screenUrl(target);
   const profile = mkdtempSync(join(tmpdir(), 'hc-drive-'));
   const args = ['--headless=new', '--hide-scrollbars', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--lang=en-US', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1280,900'];
   if (!net) args.push(...(await offlineArgs(url)));

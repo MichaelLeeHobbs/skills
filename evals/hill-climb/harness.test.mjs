@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ARMS, applyEdits, buildSkill, climb, finished, layOut } from './climb.mjs';
 import { features, noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
 import { describe as describeWalk, summarise } from './walk.mjs';
@@ -196,7 +196,7 @@ describe('a climb opens nothing outside its own folder', () => {
   before(() => {
     mkdirSync(cwd);
     layOut(cwd, { task: 'payback', arm: 'baseline', rounds: 10 });
-    writeFileSync(join(dir, 'outside.html'), '<!doctype html><p>held out</p>');
+    writeFileSync(join(dir, 'outside.html'), '<!doctype html><p>held out</p><script>parent.postMessage("outside loaded", "*")</script>');
     writeFileSync(join(dir, 'outside.js'), 'document.title = "held out"');
     writeFileSync(join(cwd, 'inside.html'), '<!doctype html><p>own page</p>');
     symlinkSync(dir, join(cwd, 'link'), 'junction');
@@ -208,6 +208,28 @@ describe('a climb opens nothing outside its own folder', () => {
       const r = drive('open', ...args);
       assert.equal(r.status, 1, args.join(' '));
       assert.match(r.stdout + r.stderr, /outside this climb's folder|no web addresses/, args.join(' '));
+    }
+  });
+
+  test('a page inside the folder can neither go to nor frame a file outside it', async () => {
+    const outside = pathToFileURL(join(dir, 'outside.html')).href;
+    mkdirSync(join(cwd, 'checkpoints'), { recursive: true });
+    writeFileSync(join(cwd, 'checkpoints/go.html'), `<!doctype html><p>own page</p><script>location.href = ${JSON.stringify(outside)}</script>`);
+    writeFileSync(join(cwd, 'checkpoints/frame.html'), `<!doctype html><p id="r">frame pending</p><iframe src=${JSON.stringify(outside)}></iframe><script>
+      addEventListener('message', (e) => { r.textContent = e.data; });
+      setTimeout(() => { if (r.textContent === 'frame pending') r.textContent = 'frame blocked'; }, 2000);
+    </script>`);
+    for (const [page, want] of [['checkpoints/frame.html', /frame blocked/], ['checkpoints/go.html', /own page/]]) {
+      assert.equal(drive('open', page).status, 0, page);
+      try {
+        let t = '';
+        for (let i = 0; i < 20 && !want.test(t) && !/held out|outside loaded/.test(t); i++) {
+          if (i) await new Promise((r) => setTimeout(r, 250));
+          t = drive('text').stdout;
+        }
+        assert.doesNotMatch(t, /held out|outside loaded/, page);
+        assert.match(t, want, page);
+      } finally { drive('close'); }
     }
   });
 
@@ -265,9 +287,10 @@ describe('harness errors say what is wrong and leave nothing behind', () => {
 test('a goal pattern matches the goal met, not the words of the goal or a neighbouring choice', () => {
   const pattern = (file, id) => new RegExp(JSON.parse(read(join(here, 'tasks/payback', file))).goals.find((g) => g.id === id).expect[0], 'i');
   const cases = [
-    ['practice.json', 'hosted', 'Hosted model: Nimbus ($2.00 / $8.00)', true],
-    ['practice.json', 'hosted', 'Hosted model: Nimbus Max', false],
-    ['practice.json', 'hosted', 'Hosted model: Nimbus Small', false],
+    // The page text lists every option of a dropdown, so only the chosen values after [field values] count.
+    ...['Nimbus Small: $0.30', 'Nimbus: $2.00', 'Nimbus Max: $5.00'].map((chosen) => ['practice.json', 'hosted', `Hosted model\nNimbus Small: $0.30\nNimbus: $2.00\nNimbus Max: $5.00\n[field values] Cedar Tower | ${chosen}`, chosen.startsWith('Nimbus:')]),
+    ['practice.json', 'hosted', 'Pick one: Nimbus Small, Nimbus, Nimbus Max\n[field values] Cedar Tower', false],
+    ['practice.json', 'hosted', '[field values] Nimbus ($2.00 / $8.00)', true],
     ['walk.json', 'usage', '600,000 tokens a day', true],
     ['walk.json', 'usage', '0.6 million tokens', true],
     ['walk.json', 'usage', 'Use twice as much as typical', false],

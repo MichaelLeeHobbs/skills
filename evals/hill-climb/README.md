@@ -8,7 +8,7 @@ It answers two questions stills cannot: what it is like to use a screen, and whe
 
 | File | What it does |
 |---|---|
-| `drive.mjs` | Opens a screen in headless Chrome and works it like a person: look, click, type, drag, scroll. Logs every action, and marks the ones that did nothing or that a field refused. Network off unless asked: every request goes to a proxy that refuses it, IP addresses and loopback included. A climb's copy has no network flag and opens only files inside the climb's own folder. |
+| `drive.mjs` | Opens a screen in headless Chrome and works it like a person: look, click, type, drag, scroll. Logs every action, and marks the ones that did nothing or that a field refused. Network off unless asked: every request goes to a proxy that refuses it, IP addresses and loopback included, except the screen's own local address. A climb's copy has no network flag, opens only files inside the climb's own folder, and serves them from that folder over a local server, so a page cannot load or go to a file outside it. |
 | `walk.mjs` | Sends a first-time user through a task on a laptop and on a phone, and writes an evidence bundle: stills, the action log, counts and the user's own account. |
 | `judge.mjs` | Blind judges over those bundles. `pair` compares two versions, `score` applies the frozen rubric and measures its noise, `features` weighs each feature against the needs in the brief. |
 | `climb.mjs` | Runs one climb: a fresh agent follows one version of the skill on one task, in an empty folder with no network. |

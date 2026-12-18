@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ARMS, applyEdits, buildSkill, finished, layOut } from './climb.mjs';
+import { ARMS, applyEdits, buildSkill, climb, finished, layOut } from './climb.mjs';
 import { noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
-import { summarise } from './walk.mjs';
+import { describe as describeWalk, summarise } from './walk.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(p, 'utf8');
@@ -114,6 +114,24 @@ test('a walk is counted from the log, with the user claim and the check kept apa
   assert.deepEqual(s.goals.map((g) => g.confirmed), [true, false, null]);
   assert.equal(s.goals[1].scrolls, 1);
   assert.equal(s.hardest, 'two');
+  const forJudges = describeWalk('desktop', s);
+  assert.match(forJudges, /^- two \(y\) .*User said: done \| 41$/m);
+  assert.doesNotMatch(forJudges, /expected value|not found/i);
+});
+
+test('a climb whose spend is unknown is never carried on', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'hc-carry-')), bin = process.env.CLAUDE_BIN;
+  process.env.CLAUDE_BIN = join(out, 'no-such-agent');
+  try {
+    for (const [name, row] of [['killed', { stop: 'timeout', cost: 0 }], ['killed-later', { stop: 'timeout', cost: 3, session: 's1', costUnknown: true }]]) {
+      mkdirSync(join(out, name));
+      writeFileSync(join(out, name, 'result.json'), JSON.stringify({ ...row, text: '', ranIn: join(out, 'gone') }));
+      await assert.rejects(climb({ name, out, 'carry-on': true, budget: 14 }), /cannot be carried on/);
+    }
+  } finally {
+    if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 const reply = (w) => `look: A | neat\nflow: B | short\nfields: B | right\nfeatures: A | enough\noverall: fine\nWINNER: ${w}\nMARGIN: clear`;

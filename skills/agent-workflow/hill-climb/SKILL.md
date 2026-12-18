@@ -106,15 +106,16 @@ A loop optimises what is measured, not what was meant. Watch for changes that mo
 making the thing worse: text that flatters the rubric's words, hidden elements, a screenshot cropped to
 the good part, a test weakened to pass. Every 5 accepted rounds, and at the end, have one judge that has
 never seen the rubric compare the baseline and the current best side by side and say which is better and
-why. Give it the held-back evidence for both, and let it answer "no difference". If it does not prefer the
+why. Give it the held-back evidence for both, and let it answer "no difference". Take only its verdict
+into the climb, and save its reasons for the user, so the held-back failures never steer a change. If it does not prefer the
 current best, the climb has fitted its own evidence or its own rubric: go back to the last version that
 passed this check, and show the user.
 
 ## Phase D: confirm and hand back
 
-1. Re-score the best version 3 times with fresh judges, on the climb's evidence and on the held-back
-   evidence. The climb counts only if both means beat their baselines by more than the noise floor. If
-   either does not, recommend keeping the original.
+1. Re-score the best version 3 times with fresh judges, on the climb's evidence and on any held-back
+   evidence. The climb counts only if each mean beats its baseline by more than the noise floor. If
+   one does not, recommend keeping the original.
 2. Show the user baseline and final evidence side by side, the score line, and the log.
 3. Leave the accepted changes as checkpoints the user can read one by one, and say what the next round
    would have tried.
@@ -129,5 +130,5 @@ metrics, and say so rather than judging screenshots you cannot see.
 ## It is working if
 
 The final confirmed mean beats the baseline mean by more than the noise floor, on the climb's evidence and
-on the held-back evidence, every guardrail passes, the never-saw-the-rubric judge prefers the final version,
+on any held-back evidence, every guardrail passes, the never-saw-the-rubric judge prefers the final version,
 and the log explains each accepted step with a change a reader can find in the checkpoints.

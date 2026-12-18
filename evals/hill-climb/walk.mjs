@@ -125,7 +125,7 @@ export function describe(way, s) {
     '',
     `Reached ${c.reached} of ${s.goals.length} goals in ${c.actions} actions and ${c.scrolls} scrolls. Dead ends ${c.deadEnds}, clicks that did nothing ${c.dead}, wrong-field moments ${c.wrongField}, input refused ${c.refused}, values typed again ${c.retyped}, unclear moments ${c.unclear}.`,
     '',
-    ...s.goals.map((g) => `- ${g.id} (${g.say}) ${g.actions} actions, ${g.scrolls} scrolls. ${g.recorded ? 'Recorded' : 'Never recorded'}. User said: ${g.claim ?? 'nothing'}${g.missing?.length ? ' (check: the expected value was not found in the page text)' : ''}`),
+    ...s.goals.map((g) => `- ${g.id} (${g.say}) ${g.actions} actions, ${g.scrolls} scrolls. ${g.recorded ? 'Recorded' : 'Never recorded'}. User said: ${g.claim ?? 'nothing'}`),
     '',
     ...s.moments.map((m) => `- At ${m.at}, ${m.kind}${m.by === 'walker' ? ' (user)' : ' (log)'}: ${m.text}`),
     '',

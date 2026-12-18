@@ -13,7 +13,9 @@ This repo keeps that small enough to audit. Almost every skill is prose only. A 
 deterministic job done (parsing a table, counting IDs) may ship a script, and only on strict terms: Node
 ESM in the skill's own `scripts/` folder, Node built-ins only, no dependencies, no install step, no
 network, and tests with fixtures beside it. Today only `srs`, `srs-verify` and `youtube-transcript` carry
-scripts. Read those before you install them; everything else has no code to read.
+scripts. Read those before you install them; no other skill has code to read. The `evals/` folder
+holds test harnesses that start agents and a browser to measure whether a skill change helps. It is
+never installed with a skill, and you never need it to use one.
 
 ## Install
 
@@ -139,7 +141,8 @@ claude plugin install mlh-oie@oie-agent-skills
 One limit on code and three quality bars. The reasoning is in [AGENTS.md](./AGENTS.md).
 
 1. **Scripts only on strict terms.** Node ESM under a skill's `scripts/` folder, Node built-ins only, no
-   dependencies, with tests and fixtures that pass under `node --test`. Prose first.
+   dependencies, with tests and fixtures that pass under `node --test`. Prose first. The one other place
+   for code is `evals/`, which is never installed.
 2. **No agent-specific names.** No model names, no tool names, no `~/.claude` paths. A skill that names
    one agent is a skill that breaks on every other.
 3. **Degrade gracefully.** A skill that wants eight parallel workers still has to do something useful on

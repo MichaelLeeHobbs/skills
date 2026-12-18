@@ -103,17 +103,19 @@ const CARRY_ON = 'Your last reply ended before the run was finished. Nobody will
 const step = (cwd, o, prompt, resume, paid) => ask({
   model: 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
   // Read is left out on purpose: the agent may read its own folder without asking, and nothing beyond it.
-  tools: ['Write', 'Edit', 'Agent', 'Bash(node tools/*)'],
-  deny: ['ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell', 'ListAgents'],
+  // Writes stay in the folder, and never in tools/, or the agent could write a script there and run it.
+  tools: ['Write(./**)', 'Edit(./**)', 'Agent', 'Bash(node tools/*)'],
+  deny: ['Write(./tools/**)', 'Edit(./tools/**)', 'ScheduleWakeup', 'CronCreate', 'Workflow', 'RemoteTrigger', 'Artifact', 'PowerShell', 'ListAgents'],
   budget: Math.round((o.budget - paid) * 100) / 100, label: `climb ${o.name}`, ledger: o.ledger,
 });
 
 async function work(cwd, o, before) {
-  const total = { cost: before?.cost ?? 0, seconds: before?.seconds ?? 0, denied: before?.denied ?? 0, carriedOn: before?.carriedOn ?? 0 };
+  const total = { cost: before?.cost ?? 0, seconds: before?.seconds ?? 0, denied: before?.denied ?? 0, carriedOn: before?.carriedOn ?? 0, costUnknown: before?.costUnknown ?? false };
   let session = before?.session, r;
   do {
     if (session) total.carriedOn++;
     r = await step(cwd, o, session ? CARRY_ON : readFileSync(join(cwd, 'prompt.txt'), 'utf8'), session, total.cost);
+    if (r.row.cost == null) total.costUnknown = true;
     total.cost += r.row.cost ?? 0; total.seconds += r.row.seconds; total.denied += r.row.denied;
     session = r.row.session ?? session;
   } while (r.row.stop === 'success' && !finished(r.text) && total.carriedOn < 3 && o.budget - total.cost > 1);
@@ -126,6 +128,8 @@ export async function climb(o) {
   if (o['carry-on']) {
     before = JSON.parse(readFileSync(join(out, 'result.json'), 'utf8'));
     if (finished(before.text)) throw new Error(`${o.name} already finished`);
+    // A killed run reports no session and no cost: carrying it on would start a second climb on a fresh budget.
+    if (!before.session || before.costUnknown) throw new Error(`${o.name} cannot be carried on (stop: ${before.stop}): a step was killed, so its spend is unknown`);
     cwd = before.ranIn;
     if (existsSync(cwd)) throw new Error(`${cwd} is still there: is the climb running?`);
     cpSync(out, cwd, { recursive: true, filter: (p) => !['result.json', 'transcripts'].some((n) => p === join(out, n)) });

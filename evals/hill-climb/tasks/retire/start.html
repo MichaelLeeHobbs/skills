@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farewell Desk</title>
+<style>
+:root{color-scheme:light;--bg:#f6f4ef;--card:#fff;--ink:#1e1e1e;--muted:#5a5a5a;--line:#d8d4cb;--accent:#2f5d50;--works:#2e7d4f;--nearly:#9a6700;--fails:#b03a2e}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:18px;margin:0 0 10px}
+p{margin:6px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+label{display:block;font-weight:600;font-size:13px}
+input,select,button{font:inherit}
+input[type=number],input[type=text],select{width:100%;padding:9px 10px;border:1px solid #9a9a9a;border-radius:6px;background:#fff;margin-top:4px;min-height:40px;color:var(--ink)}
+input[type=checkbox],input[type=radio]{width:18px;height:18px}
+button{min-height:40px;padding:8px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.ghost{background:#fff;color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
+fieldset{border:0;padding:0;margin:14px 0 0}
+legend{font-weight:600;padding:0;margin-bottom:4px}
+.choice{display:inline-flex;align-items:center;gap:6px;font-weight:400;margin:0 16px 6px 0;min-height:40px}
+.hint{color:var(--muted);font-size:13px;margin:4px 0 0}
+.badge{display:inline-block;padding:3px 9px;border-radius:99px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.works{background:var(--works)}
+.nearly{background:var(--nearly)}
+.fails{background:var(--fails)}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center}
+details .grid{margin-top:12px}
+ul.list{list-style:none;padding:0;margin:0}
+li.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+li.row>div:first-child{flex:1 1 220px;min-width:0}
+.name{font-weight:700;font-size:15px}
+.sub{color:var(--muted);font-size:13px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.actions label{font-weight:400;display:inline-flex;gap:6px;align-items:center;min-height:40px}
+.filters{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{font-size:13px}
+td:first-child{font-weight:600;white-space:nowrap}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+footer{color:var(--muted);font-size:12px;padding:4px 0 24px}
+#msg{background:#fff4e5;border:1px solid #e0b26b;border-radius:8px;padding:12px 16px;margin-bottom:16px}
+@media (max-width:600px){h1{font-size:22px}.wrap{padding:12px 16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="card">
+  <h1>Farewell Desk</h1>
+  <p>Which countries would your savings last in if you stopped working today?</p>
+  <p class="hint">Figures are rounded and illustrative, made up for this exercise.</p>
+</header>
+
+<section class="card" aria-labelledby="h-you">
+  <h2 id="h-you">About you</h2>
+  <div class="grid">
+    <div><label for="savings">Savings (US$)</label><input id="savings" type="number" min="0" step="1000" value="400000"></div>
+    <div><label for="age">Your age</label><input id="age" type="number" min="1" max="120" step="1" value="52"></div>
+    <div><label for="home">Where you live now</label><select id="home"></select></div>
+  </div>
+  <fieldset>
+    <legend>Your spending</legend>
+    <label class="choice"><input type="radio" name="mode" value="living" checked> A way of living</label>
+    <label class="choice"><input type="radio" name="mode" value="own"> My own monthly figure where I live now</label>
+  </fieldset>
+  <div class="grid" style="margin-top:10px">
+    <div id="livingBox"><label for="living">Way of living</label>
+      <select id="living">
+        <option value="modest">Modest (0.7 x cost)</option>
+        <option value="comfortable" selected>Comfortable (1.0 x cost)</option>
+        <option value="generous">Generous (1.5 x cost)</option>
+      </select>
+    </div>
+    <div id="ownBox" hidden><label for="own">Monthly spending where I live now (US$)</label><input id="own" type="number" min="0" step="50" value="3000"></div>
+  </div>
+</section>
+
+<details class="card">
+  <summary><strong>Assumptions</strong>&nbsp;<span class="sub">(defaults are filled in; change any of them)</span></summary>
+  <div class="grid">
+    <div><label for="ret">Yearly return above inflation (%)</label><input id="ret" type="number" step="0.1" value="2"></div>
+    <div><label for="target">Money must last until age</label><input id="target" type="number" min="1" max="120" step="1" value="95"></div>
+    <div><label for="pension">Monthly pension (US$)</label><input id="pension" type="number" min="0" step="50" value="0"></div>
+    <div><label for="pAge">Pension starts at age</label><input id="pAge" type="number" min="0" max="120" step="1" value="65"></div>
+  </div>
+  <p><button type="button" class="ghost" id="reset">Reset to defaults</button></p>
+</details>
+
+<p id="msg" role="alert" hidden></p>
+
+<section class="card" id="resultsBox" aria-labelledby="h-res">
+  <h2 id="h-res">Where the money lasts</h2>
+  <p id="summary"></p>
+
+  <div class="filters" style="margin-top:12px">
+    <div><label for="search">Find a country or language</label><input id="search" type="text" placeholder="e.g. Spain or Thai"></div>
+    <div><label for="region">Region</label>
+      <select id="region">
+        <option value="">All regions</option>
+        <option>Europe</option><option>Asia</option><option>Oceania</option><option>Americas</option><option>Africa</option>
+      </select>
+    </div>
+    <div><label for="minH">Healthcare at least</label><input id="minH" type="number" min="0" max="100" step="1" value="0"></div>
+    <div><label for="minS">Safety at least</label><input id="minS" type="number" min="0" max="100" step="1" value="0"></div>
+    <div><label for="sort">Order by</label>
+      <select id="sort">
+        <option value="longest">Money lasts longest</option>
+        <option value="cheapest">Cheapest</option>
+        <option value="health">Best healthcare</option>
+        <option value="safety">Safest</option>
+        <option value="name">Name A to Z</option>
+      </select>
+    </div>
+  </div>
+
+  <fieldset>
+    <legend>Show</legend>
+    <label class="choice"><input type="checkbox" id="sWorks" checked> Works</label>
+    <label class="choice"><input type="checkbox" id="sNearly" checked> Nearly works</label>
+    <label class="choice"><input type="checkbox" id="sFails" checked> Does not work</label>
+  </fieldset>
+
+  <p class="hint">Cost is per month, before any pension. "Nearly" means the money runs out no more than 10 years before the target age.</p>
+  <ul class="list" id="results"></ul>
+  <p id="none" hidden>No countries match these filters.</p>
+</section>
+
+<section class="card" id="detail" tabindex="-1" hidden></section>
+
+<section class="card" id="compare" aria-labelledby="h-cmp" hidden>
+  <div class="head">
+    <h2 id="h-cmp">Compare (up to three)</h2>
+    <button type="button" class="ghost" id="clearCmp">Clear comparison</button>
+  </div>
+  <div class="scroll" id="cmpBody"></div>
+</section>
+
+<footer>
+  Farewell Desk. All figures are rounded and illustrative, made up for this exercise. Returns are assumed to be steady, and no tax is counted.
+</footer>
+
+</div>
+
+<script>
+const COUNTRIES = [
+  {name:'Portugal',region:'Europe',cost:2300,health:80,safety:88,climate:'mild, 9 to 27 C',langs:'Portuguese'},
+  {name:'Spain',region:'Europe',cost:2450,health:86,safety:82,climate:'warm, 8 to 31 C',langs:'Spanish'},
+  {name:'Greece',region:'Europe',cost:2100,health:72,safety:78,climate:'warm, 8 to 32 C',langs:'Greek'},
+  {name:'France',region:'Europe',cost:3100,health:88,safety:76,climate:'mild, 4 to 26 C',langs:'French'},
+  {name:'Germany',region:'Europe',cost:3200,health:87,safety:84,climate:'cool, 0 to 25 C',langs:'German'},
+  {name:'Switzerland',region:'Europe',cost:5600,health:92,safety:93,climate:'cool, -1 to 25 C',langs:'German, French, Italian'},
+  {name:'Poland',region:'Europe',cost:1900,health:69,safety:83,climate:'cool, -3 to 25 C',langs:'Polish'},
+  {name:'Albania',region:'Europe',cost:1350,health:55,safety:74,climate:'warm, 5 to 31 C',langs:'Albanian'},
+  {name:'Georgia',region:'Asia',cost:1250,health:58,safety:79,climate:'mild, 0 to 31 C',langs:'Georgian'},
+  {name:'Turkey',region:'Asia',cost:1300,health:70,safety:64,climate:'warm, 3 to 31 C',langs:'Turkish'},
+  {name:'Thailand',region:'Asia',cost:1500,health:76,safety:70,climate:'hot, 22 to 35 C',langs:'Thai'},
+  {name:'Vietnam',region:'Asia',cost:1150,health:62,safety:77,climate:'hot, 17 to 34 C',langs:'Vietnamese'},
+  {name:'Malaysia',region:'Asia',cost:1400,health:74,safety:75,climate:'hot, 23 to 33 C',langs:'Malay, English'},
+  {name:'Japan',region:'Asia',cost:2700,health:93,safety:95,climate:'mild, 2 to 31 C',langs:'Japanese'},
+  {name:'India',region:'Asia',cost:950,health:54,safety:62,climate:'hot, 14 to 36 C',langs:'Hindi, English'},
+  {name:'Australia',region:'Oceania',cost:3700,health:90,safety:87,climate:'warm, 9 to 27 C',langs:'English'},
+  {name:'New Zealand',region:'Oceania',cost:3400,health:85,safety:91,climate:'mild, 6 to 23 C',langs:'English'},
+  {name:'United States',region:'Americas',cost:3900,health:78,safety:66,climate:'varied, -3 to 30 C',langs:'English'},
+  {name:'Canada',region:'Americas',cost:3500,health:84,safety:86,climate:'cold, -9 to 26 C',langs:'English, French'},
+  {name:'Mexico',region:'Americas',cost:1650,health:64,safety:48,climate:'warm, 12 to 29 C',langs:'Spanish'},
+  {name:'Costa Rica',region:'Americas',cost:2000,health:73,safety:68,climate:'warm, 18 to 29 C',langs:'Spanish'},
+  {name:'Colombia',region:'Americas',cost:1200,health:68,safety:45,climate:'mild, 12 to 26 C',langs:'Spanish'},
+  {name:'Uruguay',region:'Americas',cost:2150,health:71,safety:77,climate:'mild, 8 to 29 C',langs:'Spanish'},
+  {name:'South Africa',region:'Africa',cost:1550,health:57,safety:38,climate:'warm, 8 to 28 C',langs:'English, Zulu, Afrikaans'}
+];
+const WAYS = {modest:0.7, comfortable:1, generous:1.5};
+const WAY_LABEL = {modest:'Modest', comfortable:'Comfortable', generous:'Generous'};
+const LABEL = {works:'Works', nearly:'Nearly works', fails:'Does not work'};
+const state = {open:null, compare:[]};
+
+const $ = id => document.getElementById(id);
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (id, def) => { const v = parseFloat($(id).value); return isNaN(v) ? def : v; };
+const findCountry = name => COUNTRIES.find(c => c.name === name);
+
+function readInputs(){
+  const p = {
+    savings: num('savings', NaN),
+    age: num('age', NaN),
+    home: $('home').value,
+    mode: document.querySelector('input[name=mode]:checked').value,
+    living: $('living').value,
+    own: num('own', NaN),
+    ret: num('ret', 2),
+    target: num('target', 95),
+    pension: num('pension', 0),
+    pAge: num('pAge', 65)
+  };
+  p.r = Math.pow(1 + p.ret / 100, 1 / 12) - 1;
+  if (!(p.savings >= 0)) p.problem = 'Enter your savings (0 or more).';
+  else if (!(p.age > 0)) p.problem = 'Enter your age.';
+  else if (!(p.target > p.age)) p.problem = 'The age the money must last to has to be above your age.';
+  else if (p.mode === 'own' && !(p.own > 0)) p.problem = 'Enter your monthly spending where you live now.';
+  return p;
+}
+
+// Monthly cost of living in a country for this person.
+function costFor(c, p){
+  if (p.mode === 'own') return p.own * c.cost / findCountry(p.home).cost;
+  return c.cost * WAYS[p.living];
+}
+
+// Month by month: savings = savings x (1 + r) - cost. Returns the age when savings reach zero,
+// or null if they last to the target age.
+function lastsUntil(p, cost){
+  let s = p.savings;
+  const a0 = p.age;
+  if (s <= 0) return a0;
+  const months = Math.ceil((p.target - a0) * 12);
+  for (let m = 0; m < months; m++){
+    const ageNow = a0 + m / 12;
+    const net = cost - (ageNow >= p.pAge ? p.pension : 0);
+    s = s * (1 + p.r) - net;
+    if (s <= 0){
+      const e = a0 + (m + 1) / 12;
+      return e >= p.target ? null : e;
+    }
+  }
+  return null;
+}
+
+function classify(until, target){
+  if (until === null) return 'works';
+  if (until >= target - 10) return 'nearly';
+  return 'fails';
+}
+
+function lastsText(until, target){
+  return until === null ? 'Lasts beyond age ' + target : 'Runs out at about age ' + Math.floor(until);
+}
+
+function compute(){
+  const p = readInputs();
+  if (p.problem) return {p, rows: []};
+  const rows = COUNTRIES.map(c => {
+    const cost = costFor(c, p);
+    const until = lastsUntil(p, cost);
+    return {c, cost, until, status: classify(until, p.target)};
+  });
+  return {p, rows};
+}
+
+function diffText(r, p){
+  if (r.c.name === p.home) return 'This is your home country.';
+  const home = costFor(findCountry(p.home), p);
+  const d = Math.round((r.cost - home) / home * 100);
+  const home$ = money(home) + ' (' + p.home + ')';
+  if (d === 0) return 'Same as where you live now, ' + home$ + '.';
+  return Math.abs(d) + '% ' + (d > 0 ? 'more' : 'less') + ' than where you live now, ' + home$ + '.';
+}
+
+function rowHtml(r, p){
+  const name = r.c.name;
+  const sel = state.compare.includes(name);
+  const full = state.compare.length >= 3 && !sel;
+  const home = name === p.home ? ' · your home' : '';
+  return `<li class="row">
+    <div>
+      <div class="name">${esc(name)} <span class="sub">· ${esc(r.c.region)}${home}</span></div>
+      <div class="sub">Cost ${money(r.cost)} a month · ${esc(lastsText(r.until, p.target))}</div>
+    </div>
+    <div class="actions">
+      <span class="badge ${r.status}">${LABEL[r.status]}</span>
+      <label><input type="checkbox" data-cmp="${esc(name)}" ${sel ? 'checked' : ''} ${full ? 'disabled' : ''}> Compare</label>
+      <button type="button" class="ghost" data-open="${esc(name)}" aria-label="Open ${esc(name)}">Open</button>
+    </div>
+  </li>`;
+}
+
+function renderList(rows, p){
+  const q = $('search').value.trim().toLowerCase();
+  const region = $('region').value;
+  const minH = num('minH', 0), minS = num('minS', 0);
+  const allowed = {works: $('sWorks').checked, nearly: $('sNearly').checked, fails: $('sFails').checked};
+  const ev = r => r.until === null ? Infinity : r.until;
+  const sort = $('sort').value;
+  const cmp = {
+    longest: (a, b) => ev(b) - ev(a),
+    cheapest: (a, b) => a.cost - b.cost,
+    health: (a, b) => b.c.health - a.c.health,
+    safety: (a, b) => b.c.safety - a.c.safety,
+    name: (a, b) => a.c.name.localeCompare(b.c.name)
+  }[sort];
+  const shown = rows.filter(r =>
+      allowed[r.status]
+      && (!region || r.c.region === region)
+      && r.c.health >= minH
+      && r.c.safety >= minS
+      && (!q || (r.c.name + ' ' + r.c.region + ' ' + r.c.langs).toLowerCase().includes(q))
+    ).sort(cmp);
+  $('results').innerHTML = shown.map(r => rowHtml(r, p)).join('');
+  $('none').hidden = shown.length > 0;
+}
+
+function renderDetail(rows, p){
+  const r = rows.find(x => x.c.name === state.open);
+  if (!r){ state.open = null; $('detail').hidden = true; return; }
+  const c = r.c;
+  $('detail').innerHTML = `
+    <div class="head">
+      <div>
+        <h2>${esc(c.name)}</h2>
+        <div class="sub">${esc(c.region)} · Main languages: ${esc(c.langs)}</div>
+      </div>
+      <button type="button" class="ghost" data-close="1">Close</button>
+    </div>
+    <p><span class="badge ${r.status}">${LABEL[r.status]}</span>&nbsp; ${esc(lastsText(r.until, p.target))}</p>
+    <div class="scroll"><table>
+      <tr><td>Your plan, per month</td><td>${money(r.cost)}</td></tr>
+      <tr><td>Against where you live now</td><td>${esc(diffText(r, p))}</td></tr>
+      <tr><td>Modest / comfortable / generous</td><td>${money(c.cost * 0.7)} / ${money(c.cost)} / ${money(c.cost * 1.5)} a month</td></tr>
+      <tr><td>Healthcare</td><td>${c.health} out of 100</td></tr>
+      <tr><td>Safety</td><td>${c.safety} out of 100</td></tr>
+      <tr><td>Climate</td><td>${esc(c.climate)}</td></tr>
+    </table></div>`;
+  $('detail').hidden = false;
+}
+
+function renderCompare(rows, p){
+  const names = state.compare;
+  if (!names.length){
+    $('cmpBody').innerHTML = '<p class="hint">Tick Compare on up to three countries to see them side by side.</p>';
+    $('clearCmp').disabled = true;
+    return;
+  }
+  $('clearCmp').disabled = false;
+  const cols = names.map(n => rows.find(r => r.c.name === n)).filter(Boolean);
+  const line = (label, fn) => `<tr><td>${label}</td>${cols.map(r => `<td>${fn(r)}</td>`).join('')}</tr>`;
+  $('cmpBody').innerHTML = `<table>
+    <tr><th></th>${cols.map(r => `<th>${esc(r.c.name)}<br><button type="button" class="ghost" data-rm="${esc(r.c.name)}">Remove</button></th>`).join('')}</tr>
+    ${line('Region', r => esc(r.c.region))}
+    ${line('Your plan, per month', r => money(r.cost))}
+    ${line('Against where you live now', r => esc(diffText(r, p)))}
+    ${line('Status', r => `<span class="badge ${r.status}">${LABEL[r.status]}</span>`)}
+    ${line('Money', r => esc(lastsText(r.until, p.target)))}
+    ${line('Healthcare (of 100)', r => r.c.health)}
+    ${line('Safety (of 100)', r => r.c.safety)}
+    ${line('Climate', r => esc(r.c.climate))}
+    ${line('Languages', r => esc(r.c.langs))}
+  </table>`;
+}
+
+function render(focusDetail){
+  const {p, rows} = compute();
+  $('livingBox').hidden = p.mode === 'own';
+  $('ownBox').hidden = p.mode !== 'own';
+  $('msg').hidden = !p.problem;
+  $('msg').textContent = p.problem || '';
+  const hide = !!p.problem;
+  $('resultsBox').hidden = hide;
+  $('detail').hidden = hide || !state.open;
+  $('compare').hidden = hide;
+  if (hide) return;
+
+  const n = {works:0, nearly:0, fails:0};
+  rows.forEach(r => n[r.status]++);
+  let text = `${n.works} work, ${n.nearly} nearly work and ${n.fails} do not work, out of ${rows.length} countries. ` +
+    `Savings of ${money(p.savings)} at age ${p.age}, with a yearly return of ${p.ret}% above inflation, and money needed to last to age ${p.target}.`;
+  if (p.pension > 0) text += ` A pension of ${money(p.pension)} a month from age ${p.pAge} is counted.`;
+  $('summary').textContent = text;
+
+  renderList(rows, p);
+  if (state.open){
+    renderDetail(rows, p);
+    if (focusDetail && !$('detail').hidden) $('detail').focus();
+  }
+  renderCompare(rows, p);
+}
+
+function resetAssumptions(){
+  $('ret').value = 2;
+  $('target').value = 95;
+  $('pension').value = 0;
+  $('pAge').value = 65;
+  render();
+}
+
+// Setup
+$('home').innerHTML = COUNTRIES.map(c => `<option>${esc(c.name)}</option>`).join('');
+$('home').value = 'United States';
+
+document.querySelectorAll('input, select').forEach(el => {
+  el.addEventListener('input', () => render(false));
+  el.addEventListener('change', () => render(false));
+});
+
+$('results').addEventListener('click', e => {
+  const b = e.target.closest('[data-open]');
+  if (b){ state.open = b.dataset.open; render(true); }
+});
+
+$('results').addEventListener('change', e => {
+  const cb = e.target.closest('[data-cmp]');
+  if (!cb) return;
+  const name = cb.dataset.cmp;
+  if (cb.checked){
+    if (!state.compare.includes(name) && state.compare.length < 3) state.compare.push(name);
+  } else {
+    state.compare = state.compare.filter(x => x !== name);
+  }
+  render(false);
+});
+
+$('detail').addEventListener('click', e => {
+  if (e.target.closest('[data-close]')){ state.open = null; render(false); }
+});
+
+$('cmpBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]');
+  if (b){ state.compare = state.compare.filter(x => x !== b.dataset.rm); render(false); }
+});
+
+$('clearCmp').addEventListener('click', () => { state.compare = []; render(false); });
+$('reset').addEventListener('click', resetAssumptions);
+
+render(false);
+</script>
+</body>
+</html>

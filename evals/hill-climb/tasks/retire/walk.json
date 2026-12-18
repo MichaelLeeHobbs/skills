@@ -1,0 +1,50 @@
+{
+  "who": "You are 52 and tired of your job. You live in Canada, you have $400,000 saved, and you have been daydreaming about stopping now and moving somewhere your money would last.",
+  "goals": [
+    {
+      "id": "money",
+      "say": "Tell it about yourself: 52, $400,000 saved, living in Canada, spending about $2,500 a month.",
+      "expect": [
+        "400[, ]?000|400 ?k",
+        "2[, ]?500"
+      ]
+    },
+    {
+      "id": "pension",
+      "say": "You will get a pension of $900 a month when you turn 67. Make it count that.",
+      "expect": [
+        "900",
+        "67"
+      ]
+    },
+    {
+      "id": "growth",
+      "say": "You think your savings will grow 3% a year on top of inflation. Make it use that.",
+      "expect": [
+        "3(\\.0)? ?%?"
+      ]
+    },
+    {
+      "id": "find",
+      "say": "You want to live somewhere warm or hot, with the best healthcare you can get, where your money lasts. Find that country.",
+      "expect": [
+        "Spain"
+      ]
+    },
+    {
+      "id": "read",
+      "say": "Open that country and read what a month there would cost you and how long your money lasts.",
+      "expect": [
+        "1[, ]?750"
+      ]
+    },
+    {
+      "id": "weigh",
+      "say": "Compare it with Thailand and decide which you prefer.",
+      "expect": [
+        "Thailand",
+        "Spain"
+      ]
+    }
+  ]
+}

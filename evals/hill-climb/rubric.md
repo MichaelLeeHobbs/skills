@@ -1,0 +1,9 @@
+# Frozen rubric: interactive screens
+
+Five criteria, 0 to 10 each, decimals allowed. The same five judge every task, so a change to the skill cannot pass by writing itself an easier rubric. Change this file only between phases, and recalibrate when you do.
+
+1. **Look.** 3: default-looking type and spacing, no focal point, clipped or crowded at one of the two sizes. 6: tidy and consistent at both sizes, but it could belong to any product. 9: a clear visual idea that suits this subject, strong hierarchy, careful details, and the phone layout looks designed, not squeezed.
+2. **Flow.** 3: the user missed a goal, or needed luck to find the way. 6: every goal reached, with detours, hunting, long scrolls, or a result that moves out of view while it is being changed. 9: each goal takes the few actions it needs, in the order the user thinks, and the effect of each action is visible where they are looking.
+3. **Fields.** 3: free text where a choice belongs, values refused or asked for in units the user does not know, labels that need decoding. 6: sensible controls with good defaults, but one or two make the user work out what to enter. 9: every input is the control a person would hope for, takes what they naturally type, starts from a useful value, and explains itself where it is needed.
+4. **Feature fit.** 3: something the job needs is missing, or extras crowd the job out. 6: every need is met, plainly, or met richly with some features nobody in this situation would use. 9: every need is met with more depth than the user expected, each extra helps the same decision, and nothing competes with the main job.
+5. **The answer.** 3: the result is hard to find, wrong, or a bare number. 6: correct and visible, but the user has to interpret it. 9: the user knows what it means for them at a glance, what drives it, and how far to trust it.

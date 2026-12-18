@@ -1,0 +1,11 @@
+{
+  "who": "You run a small translation office and want AI that works without the internet. You found a cheap graphics card and wonder whether it would feel fast enough to use all day. You do not know the jargon.",
+  "goals": [
+    { "id": "setup", "say": "Set it up for a Cedar Card 16 running the Heron 14B model.", "expect": ["Cedar Card 16", "Heron 14B"] },
+    { "id": "bigger", "say": "You would rather have the bigger Heron 32B. Find out whether that card could run it, then go back to one that works.", "expect": ["Heron 14B"] },
+    { "id": "compress", "say": "You care about mistakes. See what 5-bit would cost you in speed, and leave it on whichever you prefer.", "expect": [] },
+    { "id": "watch", "say": "Have it explain some code, and see how long you wait before the first word.", "expect": [] },
+    { "id": "race", "say": "Put it next to an Alder Mini 24 with the same model, and run both at the same time.", "expect": ["Alder Mini 24", "Cedar Card 16"] },
+    { "id": "trust", "say": "Find out whether anybody really timed these two, or whether the speeds were worked out.", "expect": ["estimat"] }
+  ]
+}

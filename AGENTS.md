@@ -24,7 +24,8 @@ Rule 1 limits what can run. Rules 2 to 4 are quality bars.
 the skill body says. If the body says to run the script sitting next to it, the agent runs it. So a
 script is allowed only when all of these hold:
 
-- It lives in the skill's own `scripts/` folder. No executable file anywhere else in the repo.
+- It lives in the skill's own `scripts/` folder. No executable file anywhere else in the repo, except under
+  [`evals/`](#evals).
 - It is Node ESM (`.mjs`) using Node built-ins only. No npm dependencies, no `package.json`, no install
   step, no network access, no shell-outs. A reader can audit it in one sitting because nothing else runs.
 - It ships tests and fixtures beside it (`scripts/*.test.mjs`, `scripts/fixtures/`) that pass with
@@ -43,6 +44,13 @@ No `.ps1`, `.sh`, `.py` or other languages: one runtime keeps the audit surface 
 Prefer prose. Reach for a script only for a deterministic job where an agent working by hand would be
 slow or would drift (parsing, counting, cross-checking tables). If a skill needs a deterministic tool
 but should not carry code, the [generated tools](#generated-tools) pattern below is still an option.
+
+#### Evals
+
+`evals/<skill>/` holds the harness that tests whether a change makes a skill better. It is never installed with
+a skill, and no skill body may mention it. So it may do what a skill script may not: start a browser, run an
+agent, name models and tools. It is still Node ESM with built-ins only, with tests that make no model calls.
+Results, and other people's work used as a quality bar, stay out of the repo.
 
 ### 2. No agent-specific names
 
@@ -151,8 +159,9 @@ reported bug becomes a fixture, and every future generated implementation inheri
 - Read the skill as if you use a different agent than the author. Every name you had to translate is a
   bug.
 - Confirm the skill's own check is one you could actually run.
-- Confirm every executable file is a `.mjs` under a skill's `scripts/` folder, imports only `node:`
-  built-ins, and that `node --test "skills/**/*.test.mjs"` passes.
+- Confirm every executable file is a `.mjs` under a skill's `scripts/` folder or `evals/`, imports only `node:`
+  built-ins or its own neighbours, and that `node --test "skills/**/*.test.mjs"` passes. If you changed
+  `evals/`, `node --test "evals/**/*.test.mjs"` passes too.
 - A new group folder under `skills/` needs its own entry in `.claude-plugin/marketplace.json`, named
   `mlh-<group>` so it cannot clash with a same-named plugin from another source, or Claude Code plugin
   users never see it. Run `claude plugin validate .` if you have Claude Code; it must pass.

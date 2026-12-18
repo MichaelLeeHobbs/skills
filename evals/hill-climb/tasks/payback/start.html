@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evenkeel payback</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--ink:#1d2320;--muted:#5d6661;--line:#d9ddd9;--accent:#1f6b4f;--accent-ink:#fff;--warn:#8a4b00;--bad:#9b2226}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{padding:16px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;padding:20px;max-width:1200px;margin:0 auto}
+@media (max-width:820px){main{grid-template-columns:minmax(0,1fr);padding:16px}}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+h2{font-size:16px;margin:0 0 8px}
+h3{font-size:14px;margin:18px 0 6px}
+label{display:block;font-weight:600;margin:12px 0 4px;font-size:14px}
+select,input[type=number]{width:100%;font:inherit;padding:9px 10px;border:1px solid #aab2ad;border-radius:6px;background:#fff;color:inherit;min-height:44px}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+fieldset{border:0;margin:12px 0 0;padding:0;min-width:0}
+legend{font-weight:600;font-size:14px;margin-bottom:4px;padding:0}
+.opt{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin:6px 0 0;min-height:44px;cursor:pointer;font-weight:400}
+.opt input{margin-top:4px}
+.opt small{display:block;color:var(--muted);font-size:13px}
+.opt.off{opacity:.55;cursor:not-allowed}
+.big{font-size:34px;font-weight:700;color:var(--accent);margin:2px 0}
+.status{padding:10px 12px;border-radius:6px;background:#fff4e0;color:var(--warn);margin:0}
+.status.bad{background:#fbeaea;color:var(--bad)}
+.result-head{padding:12px;border-radius:8px;background:#eef5f1}
+.result-head p{margin:0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:400}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button{font:inherit;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+button.alt{background:#fff;color:var(--accent)}
+:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+svg{width:100%;height:auto;display:block;margin-top:4px}
+.foot{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Evenkeel payback</h1>
+  <p>Does a computer at home pay for itself against the hosted AI model you pay for now?</p>
+</header>
+
+<main>
+  <section aria-labelledby="setup-h">
+    <h2 id="setup-h">Your setup</h2>
+
+    <label for="comp">Computer</label>
+    <select id="comp"></select>
+
+    <fieldset>
+      <legend>Memory</legend>
+      <div id="mem"></div>
+    </fieldset>
+
+    <label for="price">Price you were quoted (USD)</label>
+    <input type="number" id="price" min="1" step="1" inputmode="decimal">
+    <div class="hint">Starts at list price. Type the price you were actually quoted.</div>
+
+    <label for="use">How you use AI in a day</label>
+    <select id="use"></select>
+    <div class="hint" id="usehint"></div>
+
+    <label for="hosted">Hosted model you pay for now</label>
+    <select id="hosted"></select>
+
+    <fieldset>
+      <legend>Model to run at home</legend>
+      <div id="models"></div>
+      <div class="hint">Models that need more memory than this computer can give a model are greyed out.</div>
+    </fieldset>
+
+    <label for="kwh">Electricity price (USD per kWh)</label>
+    <input type="number" id="kwh" min="0" step="0.01" inputmode="decimal">
+  </section>
+
+  <section aria-labelledby="res-h">
+    <h2 id="res-h">Result</h2>
+    <div id="headline" class="result-head"></div>
+
+    <h3>Money and time per day</h3>
+    <table><tbody id="daily"></tbody></table>
+
+    <h3>Quality</h3>
+    <div id="quality"></div>
+
+    <h3>Money over time</h3>
+    <svg id="chart" viewBox="0 0 640 260" role="img" aria-labelledby="chart-t">
+      <title id="chart-t">Net position over five years</title>
+    </svg>
+    <table>
+      <thead><tr><th>When</th><th class="n">Net position</th></tr></thead>
+      <tbody id="checkpoints"></tbody>
+    </table>
+    <p class="foot">Net position is the money saved so far minus the price paid. Reading is counted as free at home.</p>
+
+    <div class="btns">
+      <button id="copy" type="button">Copy summary</button>
+      <button id="copylink" class="alt" type="button">Copy link to this setup</button>
+    </div>
+    <div id="msg" class="foot" role="status"></div>
+  </section>
+</main>
+
+<script>
+const COMPUTERS=[
+  {name:'Alder Mini',share:0.75,watts:60,speed:1.0,options:[{gb:24,price:899},{gb:48,price:1499}]},
+  {name:'Alder Studio',share:0.75,watts:150,speed:2.4,options:[{gb:64,price:2699},{gb:128,price:4299}]},
+  {name:'Birch Laptop',share:0.75,watts:80,speed:1.6,options:[{gb:32,price:2199},{gb:64,price:2999}]},
+  {name:'Cedar Tower',share:0.95,watts:420,speed:4.0,options:[{gb:24,price:2349},{gb:48,price:4099}]}
+];
+const MODELS=[
+  {name:'Finch 8B',gb:7,speed:42,quality:41,good:'quick chat, short summaries'},
+  {name:'Heron 14B',gb:12,speed:26,quality:52,good:'writing, translation'},
+  {name:'Heron 32B',gb:24,speed:13,quality:63,good:'coding help, long documents'},
+  {name:'Osprey 35B Lite',gb:26,speed:48,quality:60,good:'coding help, fast answers'},
+  {name:'Osprey 80B Lite',gb:52,speed:30,quality:69,good:'coding with an agent'},
+  {name:'Condor 120B',gb:78,speed:11,quality:76,good:'hard questions'}
+];
+const HOSTED=[
+  {name:'Nimbus Small',read:0.30,write:1.20,quality:62},
+  {name:'Nimbus',read:2.00,write:8.00,quality:78},
+  {name:'Nimbus Max',read:5.00,write:20.00,quality:88}
+];
+const USES=[
+  {name:'Chatting and questions',tokens:50000,readShare:0.67},
+  {name:'Writing and drafting',tokens:40000,readShare:0.33},
+  {name:'Summarising documents',tokens:300000,readShare:0.90},
+  {name:'Coding help',tokens:500000,readShare:0.80},
+  {name:'Coding with an agent',tokens:3000000,readShare:0.94}
+];
+const HORIZON=1826; // five years, in days
+
+const $=id=>document.getElementById(id);
+const usd=(v,d=0)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+const int=v=>Math.round(v).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// State: c computer, m memory option, q quoted price, u use, h hosted model, d home model, e electricity
+const S={c:0,m:0,q:null,u:3,h:1,d:1,e:0.17};
+function pickIndex(v,max){
+  if(v===null) return null;
+  const n=Number(v);
+  return Number.isInteger(n)&&n>=0&&n<max ? n : null;
+}
+try{
+  const p=new URLSearchParams(location.hash.replace(/^#/,''));
+  const c=pickIndex(p.get('c'),COMPUTERS.length); if(c!==null) S.c=c;
+  const m=pickIndex(p.get('m'),COMPUTERS[S.c].options.length); if(m!==null) S.m=m;
+  const q=parseFloat(p.get('q')); if(q>0) S.q=q;
+  const u=pickIndex(p.get('u'),USES.length); if(u!==null) S.u=u;
+  const h=pickIndex(p.get('h'),HOSTED.length); if(h!==null) S.h=h;
+  const d=pickIndex(p.get('d'),MODELS.length); if(d!==null) S.d=d;
+  const e=parseFloat(p.get('e')); if(e>=0) S.e=e;
+}catch(err){ /* ignore a bad hash */ }
+
+function listPrice(){ return COMPUTERS[S.c].options[S.m].price; }
+function usableGb(){ const c=COMPUTERS[S.c]; return c.options[S.m].gb*c.share; }
+
+let summary='', link='';
+
+function renderMemory(){
+  const c=COMPUTERS[S.c];
+  $('mem').innerHTML=c.options.map((o,i)=>
+    `<label class="opt"><input type="radio" name="mem" value="${i}"${i===S.m?' checked':''}>`+
+    `<span>${o.gb} GB<small>List ${usd(o.price)} · a model can use ${Math.round(o.gb*c.share)} GB</small></span></label>`
+  ).join('');
+}
+
+function renderModels(){
+  const cap=usableGb();
+  if(MODELS[S.d].gb>cap){
+    let best=-1;
+    MODELS.forEach((m,i)=>{ if(m.gb<=cap && (best<0 || m.quality>MODELS[best].quality)) best=i; });
+    if(best>=0) S.d=best;
+  }
+  $('models').innerHTML=MODELS.map((m,i)=>{
+    const fits=m.gb<=cap;
+    return `<label class="opt${fits?'':' off'}"><input type="radio" name="model" value="${i}"${i===S.d?' checked':''}${fits?'':' disabled'}>`+
+      `<span>${m.name}<small>Needs ${m.gb} GB · quality ${m.quality} of 100 · good at ${m.good}${fits?'':' · too big for this memory'}</small></span></label>`;
+  }).join('');
+}
+
+function compute(){
+  const c=COMPUTERS[S.c], opt=c.options[S.m], model=MODELS[S.d], use=USES[S.u], host=HOSTED[S.h];
+  const price=S.q, kwh=S.e;
+  const priceOK=typeof price==='number' && price>0;
+  const kwhOK=typeof kwh==='number' && kwh>=0;
+
+  const total=use.tokens;
+  const read=total*use.readShare;
+  const written=total-read;
+  const hostedDay=read/1e6*host.read + written/1e6*host.write;
+  const speed=model.speed*c.speed;                 // tokens a second on this computer
+  const hours=written/speed/3600;
+  const elec=kwhOK ? hours*c.watts/1000*kwh : 0;
+  const saving=hostedDay-elec;
+
+  let state;
+  if(!priceOK || !kwhOK) state='input';
+  else if(hours>24) state='cannot';
+  else if(saving<=0) state='never';
+  else state='ok';
+  const days = state==='ok' ? price/saving : null;
+
+  let head, resultText;
+  if(state==='input'){
+    head=`<p class="status">Enter the price you were quoted and an electricity price to see the payback.</p>`;
+    resultText='enter the prices to see the payback';
+  } else if(state==='cannot'){
+    head=`<p class="status bad">This computer cannot keep up with this use. It would need ${hours.toFixed(1)} hours of work a day; there are 24.</p>`;
+    resultText='this computer cannot keep up with this use';
+  } else if(state==='never'){
+    head=`<p class="status bad">Never pays for itself. At this use, electricity costs as much as or more than the hosted bill it replaces.</p>`;
+    resultText='never pays for itself';
+  } else {
+    const dayText = days<10 ? days.toFixed(1) : int(days);
+    head=`<p>Pays for itself in</p><div class="big">${dayText} days</div><p>about ${(days/365.25).toFixed(1)} years</p>`;
+    resultText=`pays for itself in ${dayText} days (about ${(days/365.25).toFixed(1)} years)`;
+  }
+  $('headline').innerHTML=head;
+
+  const row=(k,v)=>`<tr><th scope="row">${k}</th><td class="n">${v}</td></tr>`;
+  $('daily').innerHTML=
+    row('Tokens a day', `${int(total)} <small>(${int(read)} read, ${int(written)} written)</small>`)+
+    row(`Hosted bill, ${esc(host.name)}`, usd(hostedDay,2))+
+    row('Home hours a day <small>(limit 24)</small>', hours.toFixed(2))+
+    row(`Speed on this computer`, `${Math.round(speed)} tokens a second`)+
+    row(`Electricity <small>(${c.watts} W, ${kwhOK?usd(kwh,2):'no price'} per kWh)</small>`, kwhOK?usd(elec,2):'—')+
+    row('Saving a day', kwhOK?usd(saving,2):'—');
+
+  const gap=model.quality-host.quality;
+  const cmp = gap<0 ? `${-gap} points lower` : gap>0 ? `${gap} points higher` : 'the same';
+  $('quality').innerHTML=
+    `<p>${esc(model.name)} scores ${model.quality} out of 100, ${cmp} than ${esc(host.name)} (${host.quality}).</p>`+
+    `<p class="foot">Good at: ${esc(model.good)}.</p>`;
+
+  drawChart(state, price, saving, days);
+
+  $('checkpoints').innerHTML=[0,6,12,24,36,60].map(mo=>{
+    const v = (state==='ok'||state==='never') ? usd(-price+saving*(mo*365.25/12)) : '—';
+    return `<tr><th scope="row">${mo===0?'At purchase':'Month '+mo}</th><td class="n">${v}</td></tr>`;
+  }).join('');
+
+  const lines=[
+    'Evenkeel payback',
+    `Computer: ${c.name}, ${opt.gb} GB (quoted ${priceOK?usd(price):'not entered'})`,
+    `Use: ${use.name}, about ${int(total)} tokens a day`,
+    `Hosted model: ${host.name} (quality ${host.quality})`,
+    `Home model: ${model.name} (quality ${model.quality}, good at ${model.good})`,
+    `Electricity: ${kwhOK?usd(kwh,2)+' per kWh':'not entered'}`,
+    `Result: ${resultText}`,
+    `Hosted bill a day: ${usd(hostedDay,2)}`,
+    `Home hours a day: ${hours.toFixed(2)}`
+  ];
+  if(kwhOK){
+    lines.push(`Electricity a day: ${usd(elec,2)}`);
+    lines.push(`Saving a day: ${usd(saving,2)}`);
+  }
+  summary=lines.join('\n');
+
+  const q=new URLSearchParams({c:S.c,m:S.m,u:S.u,h:S.h,d:S.d});
+  if(priceOK) q.set('q',price);
+  if(kwhOK) q.set('e',kwh);
+  link=location.href.split('#')[0]+'#'+q.toString();
+  try{ history.replaceState(null,'','#'+q.toString()); }catch(err){}
+}
+
+function drawChart(state, price, saving, days){
+  const svg=$('chart');
+  if(state!=='ok' && state!=='never'){
+    const msg = state==='input' ? 'Enter prices to draw the chart.' : 'No chart: this computer cannot keep up with this use.';
+    svg.innerHTML=`<title id="chart-t">Net position over five years</title>`+
+      `<text x="320" y="130" text-anchor="middle" font-size="14" fill="#5d6661">${msg}</text>`;
+    return;
+  }
+  const W=640,H=260,L=72,R=24,T=14,B=30;
+  const pw=W-L-R, ph=H-T-B;
+  const end=-price+saving*HORIZON;
+  const ymin=Math.min(-price,end), ymax=Math.max(0,end);
+  const span=(ymax-ymin)||1;
+  const X=d=>L+d/HORIZON*pw;
+  const Y=v=>T+(ymax-v)/span*ph;
+
+  const pts=[];
+  for(let i=0;i<=120;i++){
+    const d=HORIZON*i/120;
+    pts.push(`${X(d).toFixed(1)},${Y(-price+saving*d).toFixed(1)}`);
+  }
+
+  let s=`<title id="chart-t">Net position over five years</title>`;
+  s+=`<line x1="${L}" y1="${Y(0)}" x2="${W-R}" y2="${Y(0)}" stroke="#8a948e"/>`;
+  s+=`<line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#8a948e"/>`;
+  s+=`<text x="${L-6}" y="${Y(0)+4}" text-anchor="end" font-size="12" fill="#5d6661">$0</text>`;
+  s+=`<text x="${L-6}" y="${Y(ymin)+4}" text-anchor="end" font-size="12" fill="#5d6661">${usd(ymin)}</text>`;
+  if(ymax>0) s+=`<text x="${L-6}" y="${Y(ymax)+4}" text-anchor="end" font-size="12" fill="#5d6661">${usd(ymax)}</text>`;
+  for(let k=0;k<=5;k++){
+    const x=X(k*365.25);
+    s+=`<text x="${x.toFixed(1)}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="#5d6661">Year ${k}</text>`;
+  }
+  s+=`<polyline fill="none" stroke="#1f6b4f" stroke-width="3" points="${pts.join(' ')}"/>`;
+  s+=`<circle cx="${X(0)}" cy="${Y(-price).toFixed(1)}" r="4" fill="#1d2320"/>`;
+  if(state==='ok' && days<=HORIZON){
+    s+=`<circle cx="${X(days).toFixed(1)}" cy="${Y(0)}" r="6" fill="#1f6b4f"/>`;
+    s+=`<text x="${X(days).toFixed(1)}" y="${(Y(0)-12).toFixed(1)}" text-anchor="middle" font-size="12" fill="#1d2320">Paid back, day ${int(days)}</text>`;
+  }
+  svg.innerHTML=s;
+}
+
+function copyText(text, okMsg){
+  const msg=$('msg');
+  const done=()=>{ msg.textContent=okMsg; };
+  const fail=()=>{ msg.textContent='Could not copy. Select the text and copy it by hand.'; };
+  const fallback=()=>{
+    const t=document.createElement('textarea');
+    t.value=text; t.setAttribute('readonly','');
+    t.style.position='fixed'; t.style.opacity='0';
+    document.body.appendChild(t); t.select();
+    let ok=false;
+    try{ ok=document.execCommand('copy'); }catch(err){}
+    t.remove();
+    ok ? done() : fail();
+  };
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else {
+    fallback();
+  }
+}
+
+// Set up controls
+$('comp').innerHTML=COMPUTERS.map((c,i)=>`<option value="${i}">${c.name}</option>`).join('');
+$('use').innerHTML=USES.map((u,i)=>`<option value="${i}">${u.name}</option>`).join('');
+$('hosted').innerHTML=HOSTED.map((h,i)=>`<option value="${i}">${h.name}: $${h.read.toFixed(2)} read, $${h.write.toFixed(2)} written per million tokens (quality ${h.quality})</option>`).join('');
+$('comp').value=S.c;
+$('use').value=S.u;
+$('hosted').value=S.h;
+if(S.q===null) S.q=listPrice();
+$('price').value=S.q;
+$('kwh').value=S.e;
+function updateUseHint(){
+  const u=USES[S.u];
+  $('usehint').textContent=`About ${int(u.tokens)} tokens a day, ${Math.round(u.readShare*100)}% read and ${Math.round((1-u.readShare)*100)}% written.`;
+}
+updateUseHint();
+renderMemory();
+renderModels();
+compute();
+
+// Events
+$('comp').addEventListener('change',e=>{
+  S.c=+e.target.value; S.m=0; S.q=listPrice(); $('price').value=S.q;
+  renderMemory(); renderModels(); compute();
+});
+$('mem').addEventListener('change',e=>{
+  S.m=+e.target.value; S.q=listPrice(); $('price').value=S.q;
+  renderModels(); compute();
+});
+$('models').addEventListener('change',e=>{
+  S.d=+e.target.value; compute();
+});
+$('price').addEventListener('input',e=>{
+  const v=parseFloat(e.target.value); S.q=v>0?v:null; compute();
+});
+$('kwh').addEventListener('input',e=>{
+  const v=parseFloat(e.target.value); S.e=v>=0?v:null; compute();
+});
+$('use').addEventListener('change',e=>{
+  S.u=+e.target.value; updateUseHint(); compute();
+});
+$('hosted').addEventListener('change',e=>{
+  S.h=+e.target.value; compute();
+});
+$('copy').addEventListener('click',()=>copyText(summary,'Summary copied.'));
+$('copylink').addEventListener('click',()=>copyText(link,'Link copied.'));
+</script>
+</body>
+</html>

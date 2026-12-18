@@ -1,0 +1,35 @@
+{
+  "who": "You shop at a market every week and cook what is in season. You want a poster for the kitchen wall that tells you what to look for.",
+  "goals": [
+    {
+      "id": "region",
+      "say": "You live in the Northern Lakes area. Make the poster for there.",
+      "expect": [
+        "Northern Lakes"
+      ]
+    },
+    {
+      "id": "produce",
+      "say": "Nobody at home eats Brussels sprouts or peppers. Leave them off.",
+      "expect": []
+    },
+    {
+      "id": "frame",
+      "say": "You already own a frame that takes paper 30 by 40 centimetres. Make the poster fit it.",
+      "expect": [
+        "30",
+        "40"
+      ]
+    },
+    {
+      "id": "read",
+      "say": "Use the poster to find out what is at its best in the last week of August.",
+      "expect": []
+    },
+    {
+      "id": "print",
+      "say": "Print it.",
+      "expect": []
+    }
+  ]
+}

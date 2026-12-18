@@ -1,0 +1,58 @@
+# Hill-climb evaluation harness
+
+Tests whether a change to the `hill-climb` skill makes the skill produce better interactive screens. It is not part of any skill and is never installed with one.
+
+It answers two questions stills cannot: what it is like to use a screen, and whether its features fit the job.
+
+## Parts
+
+| File | What it does |
+|---|---|
+| `drive.mjs` | Opens a screen in headless Chrome and works it like a person: look, click, type, drag, scroll. Logs every action, and marks the ones that did nothing or that a field refused. Network off unless asked. |
+| `walk.mjs` | Sends a first-time user through a task on a laptop and on a phone, and writes an evidence bundle: stills, the action log, counts and the user's own account. |
+| `judge.mjs` | Blind judges over those bundles. `pair` compares two versions, `score` applies the frozen rubric and measures its noise, `features` weighs each feature against the needs in the brief. |
+| `climb.mjs` | Runs one climb: a fresh agent follows one version of the skill on one task, in an empty folder with no network. |
+| `arms/<name>/` | What each version changes: `edits.json` against the current `SKILL.md`, plus any extra reference file. `baseline` is the skill as it is. |
+| `climb-tools/` | What every climb gets beside the driver: the same stills every time, and a check that the page is one self-contained file. |
+| `draft.mjs` | Has a small model write a task's starting draft from its brief and facts. |
+| `rubric.md` | The frozen rubric. The same five criteria for every task. |
+| `tasks/<id>/` | `brief.md` (the job and its numbered needs), `facts.md`, `start.html`, and two goal lists, each with its own user. `walk.json` is held out: only finished screens are walked with it, and no climb sees it. `practice.json` is for judges inside a climb. |
+| `harness.test.mjs` | Tests for all of it, with no model calls. Fails when there is no browser. |
+
+Needs Node 22 or later, Chrome or Edge, and the `claude` command signed in. No packages.
+
+## Tasks
+
+| Id | Screen | Role |
+|---|---|---|
+| `payback` | When does a computer pay for itself against a hosted AI model | climb |
+| `speed` | Feel how fast a model answers on a computer, two side by side | climb |
+| `retire` | Which countries would these savings last in | climb |
+| `poster` | Make and print a seasonal produce poster | held out: no climb until a change has passed on the other three |
+
+All names and figures in the tasks are made up. Each task has one real, shipped screen as its quality bar. Those belong to other people, so they stay out of this repository, and no climb is shown them.
+
+## Use
+
+```
+node evals/hill-climb/climb.mjs payback --arm baseline --out climbs
+node evals/hill-climb/walk.mjs final.html --task evals/hill-climb/tasks/payback/walk.json --out bundles/a
+node evals/hill-climb/judge.mjs pair bundles/a bundles/b --task evals/hill-climb/tasks/payback/brief.md --out a-b.json
+node evals/hill-climb/judge.mjs score bundles/a --task evals/hill-climb/tasks/payback/brief.md --out a-score.json
+node evals/hill-climb/judge.mjs features bundles/a --task evals/hill-climb/tasks/payback/brief.md --out a-features.json
+node --test evals/hill-climb/harness.test.mjs
+```
+
+Add `--ledger costs.jsonl` to any of them to record what each call cost. Keep bundles and results out of the repository.
+
+## How to read the results
+
+- **A walk is one person's path.** The walker is a model and takes a slightly different path each time. A missed goal, a dead end or a refused value is evidence. Two clicks more or less is luck.
+- **The log and the user are kept apart.** Counts marked "log" come from the page. Moments marked "user" are the walker's own words. The walk's result also lists, per goal, any `expect` pattern from `walk.json` the page text did not match. That list never reaches the judges: a screen may say the right thing in words the pattern does not know, so check it by hand before you rely on it.
+- **Practice goals and scoring goals are kept apart.** A climb may fix whatever its own judge complains about. It counts as better only when the gain holds on goals that it never saw.
+- **A pair verdict counts only when it is stable.** Two models judge in both orders. A model that changes its pick with the order counts as split, and the panel agrees only when both models are stable and pick the same version.
+- **The overall pick is the result; the four lines explain it.** Both can come out "same", which is worth half a vote to each side.
+- **A pick gives a direction, never a size.** All four judgements took a side on a pair that a person had called the same. Judges also say whether the difference is clear or slight, and on known pairs they said clear only when something worked worse. Better looks and less clutter came out slight even where the person saw an improvement, so the size of those is for a person to say.
+- **Why "same" exists.** When the judges had to pick a side on every line, the overall winner won all four, whatever the real difference was. Allowed to say "same", they put the votes on the line where a defect had been planted.
+- **A score change smaller than the noise floor is not a change.** The floor is the spread of three scores of the same bundle, and never under 0.3.
+- **The walker cannot judge looks, and the judges do not touch the screen.** Motion, sound and how it feels under the finger are for a human.

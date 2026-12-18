@@ -56,7 +56,7 @@ node evals/hill-climb/drive.mjs signin <profile folder> <sign-in url>
 node evals/hill-climb/walk.mjs <screen url> --net --profile <profile folder> --task <goals.json> --out bundles/ex
 ```
 
-`signin` opens an ordinary browser window with no debugging port, so nothing typed there reaches the harness or a log. It runs only from a terminal, never inside a climb. Each walk opens a copy of the profile and deletes it at close, so walks never change the profile and several can run at once. When the site signs the profile out, run `signin` again. Keep the profile outside the repository, use an account made for this with nothing in it you would mind a walker changing, and close the sign-in browser before a walk: a profile open in a browser is refused.
+`signin` opens an ordinary browser window with no debugging port, so nothing typed there reaches the harness or a log. It runs only from a terminal, never inside a climb. Each walk opens a copy of the profile and deletes it at close, so walks never change the profile and several can run at once. The copy leaves out saved passwords and autofill, and a walk never sees what a password field holds. When the site signs the profile out, run `signin` again. Keep the profile outside the repository, use an account made for this with nothing in it you would mind a walker changing, and close the sign-in browser before a walk: a profile open in a browser is refused.
 
 ## Use
 

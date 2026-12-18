@@ -14,7 +14,7 @@
 // Exit 0 when the command ran, 1 when the page or browser refused it, 2 on a usage error.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -62,10 +62,10 @@ function confine(cfg) {
   return { ...cfg, target: inClimbFolder(path) + (query === undefined ? '' : '?' + query), init: cfg.init && inClimbFolder(cfg.init), net: false };
 }
 
-// Windows holds lockfile open while the browser runs; elsewhere SingletonLock names the browser's process.
+// Windows holds lockfile open, unshared, while the browser runs; elsewhere SingletonLock names the browser's process.
 function profileInUse(dir) {
   const lock = join(dir, 'lockfile');
-  if (existsSync(lock)) { try { rmSync(lock); } catch { return true; } }
+  if (existsSync(lock)) { try { closeSync(openSync(lock, 'r+')); } catch { return true; } }
   try { process.kill(Number(readlinkSync(join(dir, 'SingletonLock')).split('-').pop()), 0); return true; } catch { return false; }
 }
 
@@ -74,7 +74,9 @@ function checkProfile(dir) {
   if (profileInUse(dir)) throw new Error(`${dir} is open in a browser: close that browser first`);
 }
 
-const NOT_COPIED = new Set(['Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'GraphiteDawnCache', 'ShaderCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Crashpad', 'lockfile', 'SingletonLock', 'SingletonCookie', 'SingletonSocket', 'DevToolsActivePort']);
+const NOT_COPIED = new Set(['Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'GraphiteDawnCache', 'ShaderCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Crashpad', 'lockfile', 'SingletonLock', 'SingletonCookie', 'SingletonSocket', 'DevToolsActivePort',
+  // Saved passwords and autofill: a walk that reaches a sign-in form must not fill it in from the profile.
+  'Login Data', 'Login Data-journal', 'Login Data For Account', 'Login Data For Account-journal', 'Web Data', 'Web Data-journal']);
 const copyProfile = (from, to) => cpSync(from, to, { recursive: true, filter: (p) => !NOT_COPIED.has(basename(p)) });
 
 function findBrowser() {
@@ -174,6 +176,7 @@ function pageLook() {
     const bits = [];
     if (tag === 'input' || tag === 'textarea') {
       if (/^(checkbox|radio)$/.test(el.type)) bits.push(el.checked ? 'on' : 'off');
+      else if (el.type === 'password') bits.push(el.value ? 'filled in' : 'empty');
       else if (!/^(button|submit|reset)$/.test(el.type)) bits.push(`value "${String(el.value).slice(0, 120)}"`);
       if (el.placeholder && !el.value) bits.push(`hint "${el.placeholder}"`);
       if (el.type === 'range') bits.push(`from ${el.min || 0} to ${el.max || 100}, step ${el.step || 1}`);
@@ -222,7 +225,7 @@ function pageState() {
 
 function pageAllText() {
   const t = document.body.innerText;
-  const vals = [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,select')].map((e) => (e.tagName === 'SELECT' ? e.selectedOptions[0]?.text : e.value)).filter(Boolean);
+  const vals = [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=password]),textarea,select')].map((e) => (e.tagName === 'SELECT' ? e.selectedOptions[0]?.text : e.value)).filter(Boolean);
   return t + '\n[field values] ' + vals.join(' | ');
 }
 
@@ -286,7 +289,9 @@ async function serve(config) {
   const { target, session, size, phone, net, init } = cfg;
   const url = await screenUrl(target);
   const profile = mkdtempSync(join(tmpdir(), 'hc-drive-'));
-  if (cfg.profile) { checkProfile(cfg.profile); copyProfile(cfg.profile, profile); }
+  if (cfg.profile) {
+    try { checkProfile(cfg.profile); copyProfile(cfg.profile, profile); } catch (e) { rmSync(profile, { recursive: true, force: true }); throw e; }
+  }
   const args = ['--headless=new', '--hide-scrollbars', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--lang=en-US', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1280,900'];
   if (!net) args.push(...(await offlineArgs(url)));
   const chrome = spawn(findBrowser(), [...args, 'about:blank'], { stdio: 'ignore' });
@@ -415,7 +420,7 @@ async function serve(config) {
     const el = window.__hcRefs?.[i - 1]?.__hcField;
     if (!el) return null;
     const all = [...document.querySelectorAll('input,select,textarea,[contenteditable]')];
-    return { tag: el.tagName, type: el.type || '', value: el.value ?? el.innerText, key: el.id || el.name || 'field' + all.indexOf(el), label: (el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 60), invalid: el.getAttribute('aria-invalid') === 'true' || (el.validity ? !el.validity.valid : false) };
+    return { tag: el.tagName, type: el.type || '', value: el.type === 'password' ? (el.value ? '(hidden)' : '') : el.value ?? el.innerText, key: el.id || el.name || 'field' + all.indexOf(el), label: (el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 60), invalid: el.getAttribute('aria-invalid') === 'true' || (el.validity ? !el.validity.valid : false) };
   }, Number(ref));
 
   const verbs = {

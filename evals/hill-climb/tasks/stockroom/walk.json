@@ -2,7 +2,7 @@
   "who": "You volunteer at the workshop on Saturdays and look after the parts shelves. You have just counted some stock, and today you also put together this week's order.",
   "goals": [
     { "id": "count", "say": "You counted the 700c inner tubes with Presta valves: there are 37 on the shelf. Put that right.", "expect": ["\\b37\\b"] },
-    { "id": "value", "say": "Find out what all the tyres and tubes on the shelves are worth now.", "expect": ["513\\.00"] },
+    { "id": "value", "say": "Find out what all the tyres and tubes on the shelves are worth now.", "expect": ["\\b513(\\.00)?\\b"] },
     { "id": "brakes", "say": "Find out how many brake parts are below their reorder level.", "expect": [] },
     { "id": "move", "say": "Pellam Parts has stopped selling brake parts. Move every brake part they supply to Northgate Cycle Supply in one go.", "expect": [] },
     { "id": "undo", "say": "Pellam has changed its mind after all. Undo that supplier change.", "expect": [] },

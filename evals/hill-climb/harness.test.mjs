@@ -13,6 +13,8 @@ import { describe as describeWalk, summarise } from './walk.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(p, 'utf8');
+// A browser's crash handler can hold a temp folder a moment after the browser exits; the system clears temp.
+const dropTemp = (dir) => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* see above */ } };
 
 describe('driving a screen', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hc-test-'));
@@ -35,7 +37,7 @@ describe('driving a screen', () => {
     drive('open', join(dir, 'page.html'));
     first = drive('look');
   });
-  after(() => { drive('close'); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  after(() => { drive('close'); dropTemp(dir); });
 
   test('lists what can be seen and leaves out what cannot', () => {
     assert.match(first, /button "Dead button"/);
@@ -136,7 +138,7 @@ describe('offline means no request leaves the browser', () => {
     layOut(climbDir, { task: 'payback', arm: 'baseline', rounds: 10 });
     writeFileSync(join(climbDir, 'page.html'), page);
   });
-  after(() => { for (const s of servers) s.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); });
+  after(() => { for (const s of servers) s.close(); dropTemp(dir); });
 
   test('a page cannot reach a literal IP address, loopback included, and is told so at once', async () => {
     const session = join(dir, 'off');
@@ -201,7 +203,7 @@ describe('a climb opens nothing outside its own folder', () => {
     writeFileSync(join(cwd, 'inside.html'), '<!doctype html><p>own page</p>');
     symlinkSync(dir, join(cwd, 'link'), 'junction');
   });
-  after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
+  after(() => dropTemp(dir));
 
   test('a path outside the folder, through a link or as a script to load first, a web address or a signed-in profile is refused before a browser starts', () => {
     for (const args of [[join(dir, 'outside.html')], ['../outside.html'], ['link/outside.html'], [join(here, 'tasks/payback/walk.json')], ['inside.html', '--init', '../outside.js'], ['https://example.com/'], ['inside.html', '--profile', dir]]) {
@@ -260,13 +262,12 @@ describe('a walk behind a sign-in uses a copy of a signed-in profile', () => {
   let server, base;
   // /get shows what the profile holds, then overwrites it, so a walk that wrote back to the profile would show.
   before(async () => {
-    server = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(req.url === '/set'
+    server = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(req.url === '/pw' ? '<!doctype html><label>Password <input type=password value="hunter2-secret"></label>' : req.url === '/set'
       ? '<!doctype html><script>localStorage.setItem("who", "signed in as tester")</script><p id="done">set</p>'
       : '<!doctype html><p id="who"></p><script>who.textContent = localStorage.getItem("who") ?? "signed out"; localStorage.setItem("who", "changed by a walk")</script>'));
     base = await new Promise((r) => server.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${server.address().port}`)));
   });
-  // The browser's crash handler can hold the profile a moment after the browser exits; the system clears temp.
-  after(() => { server.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* see above */ } });
+  after(() => { server.close(); dropTemp(dir); });
 
   // Stands in for a person signing in: a real browser on the profile, closed the way a person closes it.
   async function signedInBrowser() {
@@ -314,6 +315,16 @@ describe('a walk behind a sign-in uses a copy of a signed-in profile', () => {
     } finally { for (const s of sessions) await drive(s, 'close'); }
     assert.equal((await drive(sessions[0], 'open', base + '/get', '--net', '--profile', profile)).status, 0);
     try { assert.equal(await who(sessions[0]), 'signed in as tester'); } finally { await drive(sessions[0], 'close'); }
+  });
+
+  test('a password a page holds never reaches what a walk sees or records', async () => {
+    const s = join(dir, 'pw');
+    assert.equal((await run(['open', base + '/pw', '--net', '--session', s])).status, 0);
+    try {
+      const seen = (await run(['look', '--session', s])).out + (await run(['text', '--session', s])).out;
+      assert.match(seen, /Password/);
+      assert.doesNotMatch(seen, /hunter2/);
+    } finally { await run(['close', '--session', s]); }
   });
 
   test('signing in needs a person at a terminal', () => {
@@ -516,7 +527,7 @@ test('only the screen as it opens counts as plain stills', () => {
 
 describe('running a climb', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hc-test-'));
-  after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
+  after(() => dropTemp(dir));
   const skill = (arm) => { const to = join(dir, arm, 'skill'); buildSkill(arm, to); return { text: read(join(to, 'SKILL.md')), files: readdirSync(join(to, 'reference')).sort() }; };
 
   test('every arm is the current skill plus its own change, and none ships the list of changes under test', () => {

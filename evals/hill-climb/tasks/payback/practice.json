@@ -3,7 +3,7 @@
   "goals": [
     { "id": "computer", "say": "Set it up for a Cedar Tower with 48 GB of memory. You can get one for $3,600.", "expect": ["3[, ]?600"] },
     { "id": "usage", "say": "Tell it how you use AI: help with coding, about half as much as a typical person does.", "expect": ["250[, ]?000|250 ?k|0\\.25 ?(m|million)"] },
-    { "id": "hosted", "say": "Tell it what you pay for today, which is plain Nimbus.", "expect": ["Nimbus"] },
+    { "id": "hosted", "say": "Tell it what you pay for today, which is plain Nimbus.", "expect": ["\\bNimbus\\b(?! ?(Max|Small)\\b)"] },
     { "id": "model", "say": "Somebody recommended Osprey 80B Lite. Find out whether this computer could run it, then choose the best model that it can.", "expect": ["Heron 32B"] },
     { "id": "power", "say": "Your electricity costs 22 cents per kWh. Make it use that.", "expect": ["0?\\.22|22 ?(c|¢)"] },
     { "id": "answer", "say": "Find out whether this computer would ever earn its money back, and when.", "expect": ["12\\.7|12 years|153 months|4[, ]?64[0-9]"] },

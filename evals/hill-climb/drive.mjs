@@ -10,13 +10,16 @@
 // Exit 0 when the command ran, 1 when the page or browser refused it, 2 on a usage error.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const self = fileURLToPath(import.meta.url);
+// climb.mjs sets this to true in a climb's copy, which sits in <climb folder>/tools/.
+const CONFINED = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IDLE_MS = 10 * 60 * 1000;
 const isoDate = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t.trim()) && !Number.isNaN(Date.parse(t.trim())) ? t.trim() : null);
@@ -30,6 +33,27 @@ function flags(argv) {
     else out._.push(a);
   }
   return out;
+}
+
+const isUrl = (t) => /^[a-z][a-z0-9+.-]+:/i.test(t);
+
+// A path is checked after links are followed, so a link inside the folder cannot point out of it.
+function inClimbFolder(p) {
+  const root = realpathSync.native(resolve(dirname(self), '..'));
+  let real;
+  try { real = realpathSync.native(resolve(p)); } catch { throw new Error(`no such file: ${p}`); }
+  const rel = relative(root, real);
+  if (isAbsolute(rel) || rel.split(sep)[0] === '..') throw new Error(`${p} is outside this climb's folder; a climb opens only its own files`);
+  return real;
+}
+
+// The settings file can be written by hand, so the daemon checks it again rather than trusting the client.
+function confine(cfg) {
+  if (!CONFINED) return cfg;
+  if (isUrl(cfg.target)) throw new Error('a climb opens its own files, no web addresses');
+  inClimbFolder(cfg.target.split('?')[0]);
+  if (cfg.init) inClimbFolder(cfg.init);
+  return { ...cfg, net: false };
 }
 
 function findBrowser() {
@@ -207,16 +231,32 @@ function serveFolder(target) {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
     if (!file.startsWith(root + sep) || !existsSync(file)) { res.writeHead(404).end(); return; }
+    if (CONFINED) try { inClimbFolder(file); } catch { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
   });
   return new Promise((r) => server.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${server.address().port}/${query ? '?' + query : ''}`)));
 }
 
-async function serve(cfg) {
+// Offline sends every request through a proxy that hangs up at once, so a literal IP address fails as fast as a
+// host name does. Loopback goes through it too, except the folder server this driver started itself.
+async function offlineArgs(url) {
+  const refuse = createTcpServer((s) => s.destroy());
+  const port = await new Promise((r) => refuse.listen(0, '127.0.0.1', () => r(refuse.address().port)));
+  const own = /^http:\/\/127\.0\.0\.1:/.test(url) ? ';' + new URL(url).host : '';
+  return [
+    `--proxy-server=http://127.0.0.1:${port}`, `--proxy-bypass-list=<-loopback>${own}`,
+    '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+    '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
+  ];
+}
+
+async function serve(config) {
+  const cfg = confine(config);
   const { target, session, size, phone, net, init } = cfg;
+  const url = isUrl(target) ? target : statSync(resolve(target.split('?')[0])).isDirectory() ? await serveFolder(target) : pathToFileURL(resolve(target)).href;
   const profile = mkdtempSync(join(tmpdir(), 'hc-drive-'));
   const args = ['--headless=new', '--hide-scrollbars', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--lang=en-US', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1280,900'];
-  if (!net) args.push('--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost');
+  if (!net) args.push(...(await offlineArgs(url)));
   const chrome = spawn(findBrowser(), [...args, 'about:blank'], { stdio: 'ignore' });
   const logFile = join(session, 'actions.jsonl');
   const state = { n: 0, shots: 0, events: [], seenStates: new Map(), typed: new Map(), phone: !!phone, size };
@@ -461,7 +501,6 @@ async function serve(cfg) {
     return (says.length ? says.join('\n') + '\n' : '') + (await look());
   };
 
-  const url = /^https?:/.test(target) ? target : statSync(resolve(target.split('?')[0])).isDirectory() ? await serveFolder(target) : pathToFileURL(resolve(target)).href;
   await cdp('Page.navigate', { url });
   await sleep(net ? 3500 : 900);
   await settle();
@@ -493,10 +532,13 @@ async function main() {
   if (!cmd || (cmd === 'open' && !args[0])) { console.error('usage: see the header of drive.mjs'); process.exit(2); }
   const info = join(session, 'drive.json');
   if (cmd === 'open') {
+    const [path, query] = args[0].split('?');
+    let cfg = { target: isUrl(args[0]) ? args[0] : resolve(path) + (query === undefined ? '' : '?' + query), session, size: f.size || '1280x800', phone: f.phone, net: f.net, init: f.init && resolve(f.init) };
+    try { cfg = confine(cfg); } catch (e) { console.error(e.message); process.exit(1); }
     mkdirSync(join(session, 'shots'), { recursive: true });
     rmSync(info, { force: true });
     rmSync(join(session, 'actions.jsonl'), { force: true });
-    writeFileSync(join(session, 'config.json'), JSON.stringify({ target: args[0], session, size: f.size || '1280x800', phone: f.phone, net: f.net, init: f.init && resolve(f.init) }));
+    writeFileSync(join(session, 'config.json'), JSON.stringify(cfg));
     const err = openSync(join(session, 'daemon.log'), 'w');
     spawn(process.execPath, [self, '__serve', '--session', session], { detached: true, stdio: ['ignore', err, err], windowsHide: true, cwd: dirname(session) }).unref();
     for (let i = 0; i < 300; i++) { if (existsSync(info)) { console.log('open'); return; } await sleep(100); }

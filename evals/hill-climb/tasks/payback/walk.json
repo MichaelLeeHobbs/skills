@@ -12,7 +12,7 @@
       "id": "usage",
       "say": "Tell it how you use AI: you summarise documents at work, about twice as much as a typical person does.",
       "expect": [
-        "600[, ]?000|600 ?k|0\\.6 ?(m|million)|twice|double|2 ?(x|×)"
+        "(?<![\\d,.])(600[, ]?000(?![\\d,])|600 ?k\\b|0\\.6 ?(m|million)\\b)"
       ]
     },
     {

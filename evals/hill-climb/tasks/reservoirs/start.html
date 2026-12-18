@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Watch</title>
+<style>
+:root{--ink:#1d2430;--muted:#5b6573;--line:#d9dee6;--bg:#f5f7fa;--card:#fff;--accent:#1d5fa7;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:1100px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px))}
+h1{margin:0;font-size:1.7rem}
+h2{margin:0 0 10px;font-size:1.15rem}
+h3{margin:0 0 6px;font-size:1rem}
+header p{margin:4px 0 0;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;min-width:0}
+.grid2{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+.stat .k{color:var(--muted);font-size:.85rem}
+.stat .v{font-size:1.35rem;font-weight:700}
+.stat .c{font-size:.85rem;color:var(--muted)}
+.status{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;color:#111;font-size:.9rem}
+.s0{background:#bfe3c6}.s1{background:#fbe3a0}.s2{background:#f6b46f}.s3{background:#e46a6a}
+.big{font-size:1.6rem;font-weight:700;margin:4px 0}
+.muted{color:var(--muted)}
+.small{font-size:.85rem;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:6px 10px}
+legend{font-size:.85rem;color:var(--muted);padding:0 4px}
+fieldset label{margin-right:12px;cursor:pointer}
+.map{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:420px;margin-bottom:12px}
+.sea{aspect-ratio:1/1;background:#dbeaf5;border-radius:8px}
+.tile{aspect-ratio:1/1;border:2px solid transparent;border-radius:8px;cursor:pointer;font:inherit;color:#111;padding:4px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-width:0;max-width:100%;overflow:hidden}
+.tile[aria-pressed="true"]{border-color:#1d2430;box-shadow:inset 0 0 0 2px #fff}
+.tile:focus-visible,.name-btn:focus-visible,fieldset input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tile .n{font-size:.72rem;line-height:1.1}
+.tile .val{font-weight:700;font-size:1rem}
+.legend{display:flex;flex-wrap:wrap;gap:6px;font-size:.85rem}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:.85rem}
+tr.sel td{background:#eef4fb}
+.name-btn{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-size:11px;fill:#5b6573}
+.note p{margin:0 0 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Water Watch</h1>
+  <p>Reservoirs of Avelland, held water against normal. Week ending Sunday 14 March 2027.</p>
+  <p class="small">Next update: Monday 22 March 2027, by 10:00. All readings for this week arrived.</p>
+</header>
+
+<section class="card" style="margin-top:16px" aria-labelledby="h-country">
+  <h2 id="h-country">The whole country this week</h2>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+    <span id="c-status" class="status"></span>
+    <span class="muted">is the country's status this week</span>
+  </div>
+  <div class="stats" style="margin-top:12px">
+    <div class="stat"><div class="k">Full now</div><div class="v" id="c-full"></div><div class="c">water held over capacity</div></div>
+    <div class="stat"><div class="k">Normal for this week</div><div class="v" id="c-normal"></div><div class="c">median, 1997 to 2026</div></div>
+    <div class="stat"><div class="k">Against normal</div><div class="v" id="c-diff"></div><div class="c">percentage points</div></div>
+    <div class="stat"><div class="k">Since last week</div><div class="v" id="c-wk"></div><div class="c" id="c-wk-was"></div></div>
+    <div class="stat"><div class="k">Against a year ago</div><div class="v" id="c-yr"></div><div class="c" id="c-yr-was"></div></div>
+  </div>
+</section>
+
+<div class="grid2">
+  <section class="card" aria-labelledby="h-map">
+    <h2 id="h-map">Regions on the map</h2>
+    <div class="controls">
+      <fieldset>
+        <legend>Show each region as</legend>
+        <label><input type="radio" name="mode" value="full" checked> How full</label>
+        <label><input type="radio" name="mode" value="diff"> Against normal</label>
+      </fieldset>
+    </div>
+    <div class="map" id="map" role="group" aria-label="Region map. Select a region for its figures."></div>
+    <div class="legend" aria-label="Status colours">
+      <span class="status s0">Normal</span>
+      <span class="status s1">Below normal</span>
+      <span class="status s2">Drought watch</span>
+      <span class="status s3">Drought</span>
+    </div>
+    <p class="small">Sea is shown in blue. Status uses the difference from normal: normal is -5 points or above; below normal is below -5 down to -15; drought watch is below -15 down to -25; drought is below -25.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-detail" aria-live="polite">
+    <h2 id="h-detail">Selected region</h2>
+    <div id="detail"></div>
+  </section>
+</div>
+
+<section class="card" aria-labelledby="h-rank">
+  <h2 id="h-rank">All regions, worst first</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Region</th>
+          <th scope="col">Full now</th>
+          <th scope="col">Normal</th>
+          <th scope="col">Against normal</th>
+          <th scope="col">Status</th>
+          <th scope="col">Since last week</th>
+          <th scope="col">Against a year ago</th>
+        </tr>
+      </thead>
+      <tbody id="rank"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="h-year">
+  <h2 id="h-year">The past 12 months, whole country</h2>
+  <p class="small" style="margin-top:0">Full (solid line) against normal (dashed line), at each month end.</p>
+  <div id="chart"></div>
+  <div class="scroll" style="margin-top:12px">
+    <table>
+      <thead>
+        <tr><th scope="col">Month end</th><th scope="col">Full</th><th scope="col">Normal</th><th scope="col">Against normal</th><th scope="col">Status</th></tr>
+      </thead>
+      <tbody id="months"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card note" aria-labelledby="h-about">
+  <h2 id="h-about">About these figures</h2>
+  <p><strong>Normal</strong> for a week is the median of that same week's figure over the 30 years 1997 to 2026. The middle value is used, so one very wet or very dry year barely moves it.</p>
+  <p><strong>Full</strong> is the water held in all reservoirs of a region, divided by their total capacity, measured on Sunday at midnight. Capacity is in gigalitres (GL); one gigalitre is a billion litres.</p>
+  <p><strong>The whole country</strong> weights each region by its capacity: the water held in all regions over the capacity of all regions.</p>
+  <p><strong>Updates</strong> come every Monday by 10:00. The next update is Monday 22 March 2027.</p>
+  <p class="small">Readings come from the National Water Office of Avelland. Where a reading is missing, a region shows last week's figure and says so. This week every reading arrived.</p>
+</section>
+
+</div>
+
+<script>
+var REGIONS = [
+  {name:"Highcairn",col:1,row:0,cap:412,full:71,normal:80,prev:69,year:84},
+  {name:"Northmarch",col:2,row:0,cap:655,full:58,normal:78,prev:57,year:81},
+  {name:"Saltmere",col:3,row:0,cap:188,full:83,normal:82,prev:84,year:79},
+  {name:"Westfold",col:0,row:1,cap:520,full:74,normal:79,prev:73,year:88},
+  {name:"Ridgeway",col:1,row:1,cap:930,full:61,normal:81,prev:60,year:83},
+  {name:"Coldharbour",col:2,row:1,cap:305,full:49,normal:77,prev:50,year:72},
+  {name:"Easthaven",col:3,row:1,cap:240,full:86,normal:84,prev:85,year:80},
+  {name:"Tarnside",col:1,row:2,cap:710,full:77,normal:80,prev:75,year:85},
+  {name:"Midvale",col:2,row:2,cap:1180,full:69,normal:79,prev:70,year:82},
+  {name:"Lowmoor",col:0,row:2,cap:275,full:52,normal:76,prev:54,year:71},
+  {name:"Brackenhurst",col:1,row:3,cap:390,full:80,normal:78,prev:79,year:76},
+  {name:"Southreach",col:2,row:3,cap:460,full:66,normal:75,prev:64,year:77}
+];
+var MONTHS = [
+  {label:"Mar 26",full:82,normal:80},
+  {label:"Apr",full:83,normal:82},
+  {label:"May",full:81,normal:81},
+  {label:"Jun",full:77,normal:78},
+  {label:"Jul",full:71,normal:74},
+  {label:"Aug",full:64,normal:70},
+  {label:"Sep",full:58,normal:67},
+  {label:"Oct",full:57,normal:68},
+  {label:"Nov",full:60,normal:72},
+  {label:"Dec",full:63,normal:76},
+  {label:"Jan 27",full:65,normal:79},
+  {label:"Feb",full:67,normal:80}
+];
+var STATUS = ["Normal","Below normal","Drought watch","Drought"];
+var mode = "full";
+var selected = null;
+
+function r1(x){ return Math.round(x*10)/10; }
+function statusOf(d){ d = r1(d); return d >= -5 ? 0 : d >= -15 ? 1 : d >= -25 ? 2 : 3; }
+function signed(x, dp){
+  var n = Number(Math.abs(x).toFixed(dp));
+  if (n === 0) return (0).toFixed(dp);
+  return (x < 0 ? "−" : "+") + n.toFixed(dp);
+}
+function pct(x, dp){ return x.toFixed(dp) + "%"; }
+function $(id){ return document.getElementById(id); }
+
+// Derived figures for regions
+REGIONS.forEach(function(r){
+  r.diff = r.full - r.normal;
+  r.wk = r.full - r.prev;
+  r.yr = r.full - r.year;
+  r.st = statusOf(r.diff);
+});
+
+// Whole country, weighted by capacity
+var TOT = REGIONS.reduce(function(s,r){ return s + r.cap; }, 0);
+function wavg(k){ return REGIONS.reduce(function(s,r){ return s + r.cap * r[k]; }, 0) / TOT; }
+var C = {full: wavg("full"), normal: wavg("normal"), prev: wavg("prev"), year: wavg("year")};
+C.diff = r1(C.full - C.normal);
+C.wk = r1(C.full - C.prev);
+C.yr = r1(C.full - C.year);
+C.st = statusOf(C.diff);
+
+function renderCountry(){
+  var st = $("c-status");
+  st.textContent = STATUS[C.st];
+  st.className = "status s" + C.st;
+  $("c-full").textContent = pct(C.full, 1);
+  $("c-normal").textContent = pct(C.normal, 1);
+  $("c-diff").textContent = signed(C.diff, 1);
+  $("c-wk").textContent = signed(C.wk, 1);
+  $("c-wk-was").textContent = "week ago " + pct(C.prev, 1);
+  $("c-yr").textContent = signed(C.yr, 1);
+  $("c-yr-was").textContent = "year ago " + pct(C.year, 1);
+}
+
+function renderMap(){
+  var grid = $("map");
+  grid.innerHTML = "";
+  for (var row = 0; row < 4; row++) {
+    for (var col = 0; col < 4; col++) {
+      var r = null;
+      for (var i = 0; i < REGIONS.length; i++) {
+        if (REGIONS[i].col === col && REGIONS[i].row === row) r = REGIONS[i];
+      }
+      var el;
+      if (!r) {
+        el = document.createElement("div");
+        el.className = "sea";
+        el.setAttribute("aria-hidden", "true");
+      } else {
+        el = document.createElement("button");
+        el.type = "button";
+        el.className = "tile";
+        el.setAttribute("data-region", r.name);
+        el.setAttribute("aria-pressed", String(selected === r.name));
+        el.setAttribute("aria-label", r.name + ": " + r.full + "% full, " + STATUS[r.st] + ", " + signed(r.diff, 0) + " points against normal");
+        var lightness = 95 - r.full * 0.5;
+        if (mode === "full") {
+          el.style.background = "hsl(210 55% " + lightness + "%)";
+          el.style.color = lightness > 62 ? "#111" : "#fff";
+        } else {
+          el.classList.add("s" + r.st);
+        }
+        var val = mode === "full" ? r.full + "%" : signed(r.diff, 0) + " pts";
+        el.innerHTML = '<span class="n"></span><span class="val"></span>';
+        el.querySelector(".n").textContent = r.name;
+        el.querySelector(".val").textContent = val;
+      }
+      grid.appendChild(el);
+    }
+  }
+}
+
+function renderRank(){
+  var sorted = REGIONS.slice().sort(function(a,b){ return a.diff - b.diff || a.name.localeCompare(b.name); });
+  var rows = "";
+  sorted.forEach(function(r){
+    rows += '<tr' + (selected === r.name ? ' class="sel"' : '') + '>' +
+      '<td><button type="button" class="name-btn" data-region="' + r.name + '">' + r.name + '</button></td>' +
+      '<td>' + r.full + '%</td>' +
+      '<td>' + r.normal + '%</td>' +
+      '<td>' + signed(r.diff, 0) + '</td>' +
+      '<td><span class="status s' + r.st + '">' + STATUS[r.st] + '</span></td>' +
+      '<td>' + signed(r.wk, 0) + '</td>' +
+      '<td>' + signed(r.yr, 0) + '</td>' +
+      '</tr>';
+  });
+  $("rank").innerHTML = rows;
+}
+
+function renderDetail(){
+  var r = null;
+  for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i].name === selected) r = REGIONS[i];
+  if (!r) { $("detail").innerHTML = '<p class="muted">Choose a region on the map or in the table.</p>'; return; }
+  $("detail").innerHTML =
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px">' +
+      '<span class="big" style="margin:0">' + r.name + '</span>' +
+      '<span class="status s' + r.st + '">' + STATUS[r.st] + '</span>' +
+    '</div>' +
+    '<div class="stats">' +
+      '<div class="stat"><div class="k">Full now</div><div class="v">' + r.full + '%</div><div class="c">' + r.cap + ' GL capacity</div></div>' +
+      '<div class="stat"><div class="k">Normal for this week</div><div class="v">' + r.normal + '%</div><div class="c">against normal ' + signed(r.diff, 0) + ' pts</div></div>' +
+      '<div class="stat"><div class="k">Last week</div><div class="v">' + r.prev + '%</div><div class="c">change ' + signed(r.wk, 0) + ' pts</div></div>' +
+      '<div class="stat"><div class="k">A year ago</div><div class="v">' + r.year + '%</div><div class="c">change ' + signed(r.yr, 0) + ' pts</div></div>' +
+    '</div>';
+}
+
+function drawChart(){
+  var W = 600, H = 280, pl = 44, pr = 12, pt = 14, pb = 40;
+  var vals = [];
+  MONTHS.forEach(function(m){ vals.push(m.full, m.normal); });
+  var lo = Math.floor((Math.min.apply(null, vals) - 3) / 5) * 5;
+  var hi = Math.ceil((Math.max.apply(null, vals) + 3) / 5) * 5;
+  function x(i){ return pl + i * (W - pl - pr) / (MONTHS.length - 1); }
+  function y(v){ return pt + (hi - v) * (H - pt - pb) / (hi - lo); }
+  var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Line chart of country reservoirs full and normal, March 2026 to February 2027">';
+  for (var g = lo; g <= hi; g += 5) {
+    s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#d9dee6"/>';
+    s += '<text x="' + (pl - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '%</text>';
+  }
+  var fullPts = "", normPts = "";
+  MONTHS.forEach(function(m, i){
+    fullPts += (i ? " L" : "M") + x(i).toFixed(1) + " " + y(m.full).toFixed(1);
+    normPts += (i ? " L" : "M") + x(i).toFixed(1) + " " + y(m.normal).toFixed(1);
+    s += '<text x="' + x(i).toFixed(1) + '" y="' + (H - pb + 18) + '" text-anchor="middle">' + m.label + '</text>';
+  });
+  s += '<path d="' + normPts + '" fill="none" stroke="#7a8494" stroke-width="2" stroke-dasharray="6 4"/>';
+  s += '<path d="' + fullPts + '" fill="none" stroke="#1d5fa7" stroke-width="3"/>';
+  MONTHS.forEach(function(m, i){
+    s += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(m.full).toFixed(1) + '" r="3.5" fill="#1d5fa7"/>';
+  });
+  s += '</svg>';
+  $("chart").innerHTML = s;
+
+  var rows = "";
+  MONTHS.forEach(function(m){
+    var d = r1(m.full - m.normal);
+    var st = statusOf(d);
+    rows += '<tr><td>' + m.label + '</td><td>' + m.full + '%</td><td>' + m.normal + '%</td><td>' + signed(d, 0) + '</td><td><span class="status s' + st + '">' + STATUS[st] + '</span></td></tr>';
+  });
+  $("months").innerHTML = rows;
+}
+
+function render(){
+  renderCountry();
+  renderMap();
+  renderRank();
+  renderDetail();
+}
+
+document.addEventListener("click", function(e){
+  var b = e.target.closest("[data-region]");
+  if (!b) return;
+  selected = b.getAttribute("data-region");
+  render();
+  $("h-detail").focus ? null : null;
+});
+
+document.querySelectorAll('input[name="mode"]').forEach(function(input){
+  input.addEventListener("change", function(){
+    mode = this.value;
+    renderMap();
+  });
+});
+
+// Start on the worst region
+var worst = REGIONS.slice().sort(function(a,b){ return a.diff - b.diff; })[0];
+selected = worst.name;
+
+drawChart();
+render();
+</script>
+</body>
+</html>

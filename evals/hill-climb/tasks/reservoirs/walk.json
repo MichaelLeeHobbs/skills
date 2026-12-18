@@ -1,0 +1,12 @@
+{
+  "who": "You farm in Midvale and you check this page most Mondays, quickly, on your phone or laptop. Water for your crops depends on what the reservoirs hold.",
+  "goals": [
+    { "id": "status", "say": "Find out whether the country is in drought right now.", "expect": ["[Bb]elow normal"] },
+    { "id": "worst", "say": "Find the region that is furthest below normal.", "expect": [] },
+    { "id": "midvale", "say": "Find how full Midvale's reservoirs are, against normal and against a year ago.", "expect": ["Midvale[\\s\\S]{0,120}?\\b69 ?%", "Midvale[\\s\\S]{0,160}?\\b82 ?%"] },
+    { "id": "week", "say": "Find out whether the country is better or worse off than last week.", "expect": ["67\\.3|0\\.6"] },
+    { "id": "since", "say": "Find out when the country first fell more than 5 points below normal this past year.", "expect": ["Aug(ust)? 2026|2026-08"] },
+    { "id": "count", "say": "Find how many regions are in drought watch or worse.", "expect": [] },
+    { "id": "normal", "say": "Find out what \"normal\" means here.", "expect": ["median|middle value|1997|30 years"] }
+  ]
+}

@@ -13,7 +13,7 @@ const rules = [
   [/<script\b[^>]*\bsrc=/i, 'a script from another file'],
   [/<(?:img|iframe|video|audio|source|object|embed)\b[^>]*\b(?:src|data)=["']?(?!data:|["'\s>])/i, 'an image, frame or media file'],
   [/@import\b/i, 'an @import'],
-  [/url\(\s*["']?(?!data:|#|["')])/i, 'a url() to another file'],
+  [/(?<![\w.])url\(\s*["']?(?!data:|#|["')])/i, 'a url() to another file'],
   [/\b(?:fetch|importScripts|sendBeacon)\s*\(|new\s+(?:XMLHttpRequest|WebSocket|EventSource)\b/, 'a network request'],
 ];
 const found = rules.filter(([r]) => r.test(html)).map(([, why]) => why);

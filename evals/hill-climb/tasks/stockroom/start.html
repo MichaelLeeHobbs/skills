@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sprocket Hall parts stock</title>
+<style>
+  body {
+    margin: 0;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1d1d1d;
+    background: #fafafa;
+    padding-block: 16px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 0 0 6px; }
+  button, select, input { font: inherit; min-height: 40px; box-sizing: border-box; }
+  input, select { font-size: 15px; padding: 4px 6px; border: 1px solid #aaa; border-radius: 4px; background: #fff; }
+  button { padding: 4px 10px; border: 1px solid #888; border-radius: 4px; background: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, .sort:focus-visible { outline: 3px solid #3b82f6; outline-offset: 1px; }
+  .summary { margin: 0 0 10px; font-weight: 600; }
+  .toolbar, .bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
+  .toolbar label, .bulk label, .formgrid label { display: flex; flex-direction: column; font-size: 12px; gap: 2px; }
+  .toolbar label.chk { flex-direction: row; align-items: center; gap: 6px; min-height: 40px; }
+  .bulk { background: #eef4ff; padding: 8px; border-radius: 6px; }
+  .danger { color: #b00020; }
+  .status { min-height: 1.4em; margin: 6px 0; }
+  .err { color: #b00020; min-height: 1.2em; }
+  .tablewrap { overflow-x: auto; background: #fff; border: 1px solid #ddd; border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; min-width: 1150px; }
+  th, td { padding: 4px 8px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; vertical-align: middle; }
+  th { background: #f3f3f3; position: sticky; top: 0; z-index: 1; }
+  th[aria-sort="ascending"] .sort::after { content: " \25B2"; }
+  th[aria-sort="descending"] .sort::after { content: " \25BC"; }
+  .sort { background: none; border: 0; font-weight: 600; cursor: pointer; padding: 0; min-height: 0; }
+  .num { text-align: right; }
+  .cell { min-width: 64px; width: 100%; }
+  td .cell.num { width: 90px; text-align: right; }
+  td .cell.bin { width: 60px; }
+  td input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; }
+  tr.low { background: #fff4e0; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 9px; font-size: 12px; margin-right: 4px; }
+  .low-b { background: #ffd08a; }
+  .ord-b { background: #c9e4ff; }
+  details { margin-top: 14px; background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 8px 12px; }
+  summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+  .formgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin: 8px 0; }
+  .formgrid input, .formgrid select { width: 100%; }
+  #textout { width: 100%; box-sizing: border-box; min-height: 180px; margin-top: 8px; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<h1>Sprocket Hall: parts stock</h1>
+<p id="summary" class="summary" aria-live="polite"></p>
+
+<div class="toolbar">
+  <label>Find <input id="q" type="search" placeholder="Name or SKU"></label>
+  <label>Category <select id="fCat"></select></label>
+  <label>Supplier <select id="fSup"></select></label>
+  <label class="chk"><input type="checkbox" id="fLow"> Below reorder level</label>
+  <label class="chk"><input type="checkbox" id="fOrd"> Marked to order</label>
+  <button id="undo" type="button" disabled>Undo</button>
+  <button id="csv" type="button">Download CSV</button>
+  <button id="txt" type="button">Copy as text</button>
+</div>
+
+<div id="bulk" class="bulk" hidden>
+  <span id="selCount"></span>
+  <label>Supplier <select id="bSup"></select></label>
+  <button id="bSupGo" type="button">Set supplier</button>
+  <label>Category <select id="bCat"></select></label>
+  <button id="bCatGo" type="button">Set category</button>
+  <button id="bOrd" type="button">Mark to order</button>
+  <button id="bClr" type="button">Clear order mark</button>
+  <button id="bDel" type="button" class="danger">Remove selected</button>
+  <button id="bNone" type="button">Clear selection</button>
+</div>
+
+<p id="status" class="status" role="status"></p>
+
+<div class="tablewrap">
+<table>
+  <thead>
+    <tr>
+      <th><input type="checkbox" id="selAll" aria-label="Select all shown parts"></th>
+      <th><button class="sort" data-key="sku" type="button">SKU</button></th>
+      <th><button class="sort" data-key="name" type="button">Part</button></th>
+      <th><button class="sort" data-key="cat" type="button">Category</button></th>
+      <th><button class="sort" data-key="bin" type="button">Bin</button></th>
+      <th><button class="sort" data-key="onHand" type="button">On hand</button></th>
+      <th><button class="sort" data-key="reorder" type="button">Reorder at</button></th>
+      <th><button class="sort" data-key="cost" type="button">Unit cost</button></th>
+      <th><button class="sort" data-key="supplier" type="button">Supplier</button></th>
+      <th><button class="sort" data-key="counted" type="button">Last counted</button></th>
+      <th><button class="sort" data-key="value" type="button">Stock value</button></th>
+      <th><button class="sort" data-key="status" type="button">Status</button></th>
+    </tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+
+<details id="addBox">
+  <summary>Add a part</summary>
+  <form id="addForm" novalidate>
+    <div class="formgrid">
+      <label>Category <select id="aCat" required></select></label>
+      <label>SKU <input id="aSku" required placeholder="BR-109" autocomplete="off"></label>
+      <label>Part name <input id="aName" required autocomplete="off"></label>
+      <label>Bin <input id="aBin" required maxlength="2" placeholder="A1" autocomplete="off"></label>
+      <label>On hand <input id="aOn" type="number" min="0" step="1" required></label>
+      <label>Reorder at <input id="aRe" type="number" min="0" step="1" required></label>
+      <label>Unit cost ($) <input id="aCost" inputmode="decimal" required placeholder="0.00"></label>
+      <label>Supplier <select id="aSup" required></select></label>
+    </div>
+    <p id="addErr" class="err" role="alert"></p>
+    <button type="submit">Add part</button>
+  </form>
+</details>
+
+<details id="textBox" hidden open>
+  <summary>Text for an email to a supplier</summary>
+  <textarea id="textout" readonly aria-label="Parts shown as text"></textarea>
+</details>
+
+<script>
+(function () {
+  "use strict";
+
+  var SUPPLIER_NAMES = { N: "Northgate Cycle Supply", P: "Pellam Parts", O: "Orrin & Daughters" };
+  var SUPPLIERS = ["Northgate Cycle Supply", "Pellam Parts", "Orrin & Daughters"];
+  var CATS = { "Brakes": "BR", "Tyres and tubes": "TT", "Drivetrain": "DT", "Cables": "CB",
+               "Lights": "LT", "Bearings": "BG", "Workshop supplies": "CN" };
+  var LABELS = { onHand: "On hand", bin: "Bin", cost: "Unit cost" };
+
+  // sku, part, category, bin, on hand, reorder at, unit cost (cents), supplier code, last counted
+  var RAW = [
+    ["BR-101","Rim brake pads, road","Brakes","A1",18,10,340,"P","2027-02-01"],
+    ["BR-102","Rim brake pads, V-brake","Brakes","A1",6,12,290,"P","2027-02-08"],
+    ["BR-103","Disc brake pads, resin","Brakes","A2",9,10,780,"P","2027-02-15"],
+    ["BR-104","Disc brake pads, sintered","Brakes","A2",14,8,960,"N","2027-02-22"],
+    ["BR-105","Disc rotor 160 mm","Brakes","A3",3,4,1850,"P","2027-02-03"],
+    ["BR-106","Disc rotor 180 mm","Brakes","A3",5,4,2100,"N","2027-02-10"],
+    ["BR-107","Brake levers, flat bar, pair","Brakes","A4",2,3,1420,"O","2027-02-17"],
+    ["BR-108","Hydraulic brake bleed kit","Brakes","A4",1,1,3200,"N","2027-02-24"],
+    ["TT-201","Inner tube 700c, Presta valve","Tyres and tubes","B1",22,15,410,"N","2027-02-05"],
+    ["TT-202","Inner tube 700c, Schrader valve","Tyres and tubes","B1",11,10,390,"N","2027-02-12"],
+    ["TT-203","Inner tube 26 in, Schrader valve","Tyres and tubes","B2",7,10,360,"O","2027-02-19"],
+    ["TT-204","Inner tube 29 in, Presta valve","Tyres and tubes","B2",9,8,480,"P","2027-02-26"],
+    ["TT-205","Tyre 700 x 28c","Tyres and tubes","B3",6,6,1900,"N","2027-02-07"],
+    ["TT-206","Tyre 26 x 2.1","Tyres and tubes","B3",4,4,1750,"O","2027-02-14"],
+    ["TT-207","Puncture patch kit","Tyres and tubes","B4",30,20,120,"O","2027-02-21"],
+    ["TT-208","Tyre levers, set of 3","Tyres and tubes","B4",12,10,250,"P","2027-02-02"],
+    ["DT-301","Chain, 8-speed","Drivetrain","C1",10,8,990,"N","2027-02-09"],
+    ["DT-302","Chain, 10-speed","Drivetrain","C1",5,6,1640,"N","2027-02-16"],
+    ["DT-303","Chain, 11-speed","Drivetrain","C1",4,4,2180,"P","2027-02-23"],
+    ["DT-304","Cassette 8-speed 11-32","Drivetrain","C2",3,3,1890,"O","2027-02-04"],
+    ["DT-305","Cassette 11-speed 11-34","Drivetrain","C2",1,2,3900,"N","2027-02-11"],
+    ["DT-306","Chain quick links, pair","Drivetrain","C3",25,15,220,"P","2027-02-18"],
+    ["DT-307","Freewheel 6-speed","Drivetrain","C3",2,2,1260,"O","2027-02-25"],
+    ["DT-308","Bottom bracket 68 mm","Drivetrain","C4",3,2,1570,"N","2027-02-06"],
+    ["CB-401","Brake inner cable","Cables","D1",40,25,110,"O","2027-02-13"],
+    ["CB-402","Gear inner cable","Cables","D1",35,25,95,"O","2027-02-20"],
+    ["CB-403","Brake housing 5 mm, per metre","Cables","D2",18,20,180,"P","2027-02-01"],
+    ["CB-404","Gear housing 4 mm, per metre","Cables","D2",22,20,210,"P","2027-02-08"],
+    ["CB-405","Cable end crimps, bag of 50","Cables","D3",4,3,300,"O","2027-02-15"],
+    ["LT-501","Front light, USB","Lights","E1",8,5,1150,"N","2027-02-22"],
+    ["LT-502","Rear light, USB","Lights","E1",3,5,890,"N","2027-02-03"],
+    ["LT-503","Reflector set","Lights","E2",15,10,240,"O","2027-02-10"],
+    ["BG-601","Headset bearings 1-1/8 in","Bearings","F1",4,3,1320,"P","2027-02-17"],
+    ["BG-602","Hub bearing balls 1/4 in, bag","Bearings","F1",6,4,280,"O","2027-02-24"],
+    ["BG-603","Pedal bearing set","Bearings","F2",2,3,640,"P","2027-02-05"],
+    ["CN-701","Chain lube 100 ml","Workshop supplies","G1",12,8,560,"N","2027-02-12"],
+    ["CN-702","Degreaser 1 L","Workshop supplies","G1",3,4,920,"N","2027-02-19"],
+    ["CN-703","Grease tub 500 g","Workshop supplies","G2",5,3,1180,"P","2027-02-26"],
+    ["CN-704","Disposable gloves, box of 100","Workshop supplies","G2",2,2,750,"O","2027-02-07"],
+    ["CN-705","Shop rags, bag","Workshop supplies","G3",6,4,420,"O","2027-02-14"]
+  ];
+
+  var parts = RAW.map(function (r) {
+    return { sku: r[0], name: r[1], cat: r[2], bin: r[3], onHand: r[4], reorder: r[5],
+             cost: r[6], supplier: SUPPLIER_NAMES[r[7]], counted: r[8], order: false };
+  });
+  var undoStack = [];
+  var sel = new Set();
+  var sort = { key: "sku", dir: 1 };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    q: $("q"), fCat: $("fCat"), fSup: $("fSup"), fLow: $("fLow"), fOrd: $("fOrd"),
+    undo: $("undo"), csv: $("csv"), txt: $("txt"),
+    bulk: $("bulk"), selCount: $("selCount"), bSup: $("bSup"), bCat: $("bCat"),
+    bSupGo: $("bSupGo"), bCatGo: $("bCatGo"), bOrd: $("bOrd"), bClr: $("bClr"),
+    bDel: $("bDel"), bNone: $("bNone"), selAll: $("selAll"),
+    rows: $("rows"), summary: $("summary"), status: $("status"),
+    addForm: $("addForm"), aCat: $("aCat"), aSku: $("aSku"), aName: $("aName"), aBin: $("aBin"),
+    aOn: $("aOn"), aRe: $("aRe"), aCost: $("aCost"), aSup: $("aSup"), addErr: $("addErr"),
+    textBox: $("textBox"), textout: $("textout")
+  };
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function money(cents) {
+    return "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function isLow(p) { return p.onHand < p.reorder; }
+  function value(p) { return p.onHand * p.cost; }
+  function setStatus(msg) { el.status.textContent = msg; }
+
+  function fillSelect(select, options, firstLabel) {
+    var html = firstLabel !== undefined ? "<option value=\"\">" + esc(firstLabel) + "</option>" : "";
+    options.forEach(function (o) { html += "<option>" + esc(o) + "</option>"; });
+    select.innerHTML = html;
+  }
+  function setupSelects() {
+    var cats = Object.keys(CATS);
+    fillSelect(el.fCat, cats, "All categories");
+    fillSelect(el.fSup, SUPPLIERS, "All suppliers");
+    fillSelect(el.bSup, SUPPLIERS, "Choose supplier");
+    fillSelect(el.bCat, cats, "Choose category");
+    fillSelect(el.aCat, cats);
+    fillSelect(el.aSup, SUPPLIERS);
+    el.aCat.value = cats[0];
+    el.aSku.value = nextSku(cats[0]);
+  }
+
+  // Commit a change: fn validates first (returning an error string) and then mutates.
+  function commit(label, fn) {
+    var before = JSON.stringify(parts);
+    var snap = structuredClone(parts);
+    var err = fn();
+    if (err) { setStatus(err); render(); return false; }
+    if (JSON.stringify(parts) !== before) {
+      undoStack.push({ label: label, snap: snap });
+      if (undoStack.length > 50) undoStack.shift();
+      setStatus("Done: " + label + ".");
+    } else {
+      setStatus("No change.");
+    }
+    render();
+    return true;
+  }
+
+  function undo() {
+    if (!undoStack.length) { setStatus("Nothing to undo."); return; }
+    var entry = undoStack.pop();
+    parts = entry.snap;
+    sel = new Set(Array.from(sel).filter(function (s) {
+      return parts.some(function (p) { return p.sku === s; });
+    }));
+    setStatus("Undone: " + entry.label + ".");
+    render();
+  }
+
+  function visible() {
+    var q = el.q.value.trim().toLowerCase();
+    return parts.filter(function (p) {
+      if (el.fCat.value && p.cat !== el.fCat.value) return false;
+      if (el.fSup.value && p.supplier !== el.fSup.value) return false;
+      if (el.fLow.checked && !isLow(p)) return false;
+      if (el.fOrd.checked && !p.order) return false;
+      if (q && p.name.toLowerCase().indexOf(q) === -1 && p.sku.toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+
+  function sortKey(p) {
+    switch (sort.key) {
+      case "value": return value(p);
+      case "cost": return p.cost;
+      case "onHand": return p.onHand;
+      case "reorder": return p.reorder;
+      case "bin": return p.bin;
+      case "name": return p.name.toLowerCase();
+      case "cat": return p.cat;
+      case "supplier": return p.supplier;
+      case "counted": return p.counted;
+      case "status": return (isLow(p) ? 2 : 0) + (p.order ? 1 : 0);
+      default: return p.sku;
+    }
+  }
+
+  function sorted(list) {
+    return list.slice().sort(function (a, b) {
+      var x = sortKey(a), y = sortKey(b);
+      if (x < y) return -1 * sort.dir;
+      if (x > y) return 1 * sort.dir;
+      return a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0;
+    });
+  }
+
+  function rowHTML(p) {
+    var low = isLow(p);
+    var s = esc(p.sku);
+    var n = esc(p.name);
+    return "<tr" + (low ? " class=\"low\"" : "") + ">" +
+      "<td><input type=\"checkbox\" data-sel=\"" + s + "\" aria-label=\"Select " + s + "\"" + (sel.has(p.sku) ? " checked" : "") + "></td>" +
+      "<td>" + s + "</td>" +
+      "<td>" + n + "</td>" +
+      "<td>" + esc(p.cat) + "</td>" +
+      "<td><input class=\"cell bin\" data-edit=\"bin\" data-sku=\"" + s + "\" value=\"" + esc(p.bin) + "\" maxlength=\"2\" aria-label=\"Bin for " + n + "\"></td>" +
+      "<td><input class=\"cell num\" type=\"number\" min=\"0\" step=\"1\" inputmode=\"numeric\" data-edit=\"onHand\" data-sku=\"" + s + "\" value=\"" + p.onHand + "\" aria-label=\"On hand for " + n + "\"></td>" +
+      "<td class=\"num\">" + p.reorder + "</td>" +
+      "<td><input class=\"cell num\" inputmode=\"decimal\" data-edit=\"cost\" data-sku=\"" + s + "\" value=\"" + (p.cost / 100).toFixed(2) + "\" aria-label=\"Unit cost for " + n + "\"></td>" +
+      "<td>" + esc(p.supplier) + "</td>" +
+      "<td>" + esc(p.counted) + "</td>" +
+      "<td class=\"num\">" + money(value(p)) + "</td>" +
+      "<td>" + (low ? "<span class=\"badge low-b\">Below reorder</span>" : "") +
+        (p.order ? "<span class=\"badge ord-b\">To order</span>" : "") + "</td>" +
+      "</tr>";
+  }
+
+  function render() {
+    var list = sorted(visible());
+    el.rows.innerHTML = list.length ? list.map(rowHTML).join("")
+      : "<tr><td colspan=\"12\">No parts match these filters.</td></tr>";
+
+    var totalCents = 0, lowCount = 0;
+    list.forEach(function (p) { totalCents += value(p); if (isLow(p)) lowCount++; });
+    el.summary.textContent = "Showing " + list.length + " of " + parts.length + " parts. Stock value shown: " +
+      money(totalCents) + ". Below reorder level: " + lowCount + ".";
+
+    document.querySelectorAll(".sort").forEach(function (btn) {
+      var th = btn.parentNode;
+      var key = btn.getAttribute("data-key");
+      if (key === sort.key) th.setAttribute("aria-sort", sort.dir === 1 ? "ascending" : "descending");
+      else th.removeAttribute("aria-sort");
+    });
+
+    var shownSelected = list.filter(function (p) { return sel.has(p.sku); }).length;
+    el.selAll.checked = list.length > 0 && shownSelected === list.length;
+    el.selAll.indeterminate = shownSelected > 0 && shownSelected < list.length;
+
+    el.undo.disabled = !undoStack.length;
+    el.undo.textContent = undoStack.length ? "Undo: " + undoStack[undoStack.length - 1].label : "Undo";
+    renderBulk();
+  }
+
+  function renderBulk() {
+    el.bulk.hidden = sel.size === 0;
+    el.selCount.textContent = sel.size + " selected";
+  }
+
+  function selectedParts() {
+    return parts.filter(function (p) { return sel.has(p.sku); });
+  }
+
+  function bulkSupplier() {
+    var v = el.bSup.value;
+    if (!v) { setStatus("Choose a supplier first."); return; }
+    var targets = selectedParts();
+    if (!targets.length) { setStatus("Select parts first."); return; }
+    commit("Supplier for " + targets.length + " parts", function () {
+      targets.forEach(function (p) { p.supplier = v; });
+      return null;
+    });
+  }
+
+  function bulkCategory() {
+    var c = el.bCat.value;
+    if (!c) { setStatus("Choose a category first."); return; }
+    var targets = selectedParts();
+    if (!targets.length) { setStatus("Select parts first."); return; }
+    var newSkus = targets.map(function (p) { return CATS[c] + p.sku.slice(2); });
+    var others = new Set(parts.filter(function (p) { return !sel.has(p.sku); }).map(function (p) { return p.sku; }));
+    var clash = newSkus.some(function (s) { return others.has(s); }) || new Set(newSkus).size !== newSkus.length;
+    if (clash) { setStatus("Cannot change category: a new SKU would clash with an existing one."); return; }
+    commit("Category for " + targets.length + " parts", function () {
+      targets.forEach(function (p, i) { p.cat = c; p.sku = newSkus[i]; });
+      sel = new Set(newSkus);
+      return null;
+    });
+  }
+
+  function bulkOrder(flag) {
+    var targets = selectedParts();
+    if (!targets.length) { setStatus("Select parts first."); return; }
+    commit((flag ? "Marked to order: " : "Order mark cleared: ") + targets.length + " parts", function () {
+      targets.forEach(function (p) { p.order = flag; });
+      return null;
+    });
+  }
+
+  function bulkRemove() {
+    var targets = selectedParts();
+    if (!targets.length) { setStatus("Select parts first."); return; }
+    commit("Removed " + targets.length + " parts", function () {
+      parts = parts.filter(function (p) { return !sel.has(p.sku); });
+      sel = new Set();
+      return null;
+    });
+  }
+
+  // Inline edits in the table
+  el.rows.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.getAttribute("data-edit") === null) return;
+    var sku = t.getAttribute("data-sku");
+    var field = t.getAttribute("data-edit");
+    var v = t.value.trim();
+    commit(LABELS[field] + " for " + sku, function () {
+      var p = parts.find(function (x) { return x.sku === sku; });
+      if (!p) return "Part " + sku + " was not found.";
+      if (field === "onHand") {
+        if (!/^\d+$/.test(v)) return "On hand must be a whole number, 0 or more.";
+        var n = Number(v);
+        if (n !== p.onHand) { p.onHand = n; p.counted = today(); }
+      } else if (field === "bin") {
+        if (!/^[A-Za-z]\d$/.test(v)) return "Bin must be a letter and a digit, like A1.";
+        p.bin = v.toUpperCase();
+      } else if (field === "cost") {
+        var m = /^\$?(\d+)(?:\.(\d{1,2}))?$/.exec(v);
+        if (!m) return "Unit cost must be a dollar amount, like 3.40.";
+        var cents = Number(m[1]) * 100 + Number((m[2] || "0").padEnd(2, "0"));
+        if (cents < 1) return "Unit cost must be at least $0.01.";
+        p.cost = cents;
+      }
+      return null;
+    });
+  });
+
+  // Row selection without redrawing the table, so keyboard focus stays put
+  el.rows.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.getAttribute("data-sel") === null) return;
+    var sku = t.getAttribute("data-sel");
+    if (t.checked) sel.add(sku); else sel.delete(sku);
+    var shown = visible();
+    var shownSel = shown.filter(function (p) { return sel.has(p.sku); }).length;
+    el.selAll.checked = shown.length > 0 && shownSel === shown.length;
+    el.selAll.indeterminate = shownSel > 0 && shownSel < shown.length;
+    renderBulk();
+  });
+
+  el.selAll.addEventListener("change", function () {
+    var list = visible();
+    list.forEach(function (p) { if (el.selAll.checked) sel.add(p.sku); else sel.delete(p.sku); });
+    render();
+  });
+
+  document.querySelector("thead").addEventListener("click", function (e) {
+    var btn = e.target.closest(".sort");
+    if (!btn) return;
+    var key = btn.getAttribute("data-key");
+    if (sort.key === key) sort.dir = -sort.dir; else { sort.key = key; sort.dir = 1; }
+    render();
+  });
+
+  [el.q, el.fCat, el.fSup, el.fLow, el.fOrd].forEach(function (c) {
+    c.addEventListener("input", render);
+    c.addEventListener("change", render);
+  });
+
+  el.undo.addEventListener("click", undo);
+  el.bSupGo.addEventListener("click", bulkSupplier);
+  el.bCatGo.addEventListener("click", bulkCategory);
+  el.bOrd.addEventListener("click", function () { bulkOrder(true); });
+  el.bClr.addEventListener("click", function () { bulkOrder(false); });
+  el.bDel.addEventListener("click", bulkRemove);
+  el.bNone.addEventListener("click", function () { sel = new Set(); render(); });
+
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" &&
+        !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
+      e.preventDefault();
+      undo();
+    }
+  });
+
+  // Downloads and text
+  function visibleSorted() { return sorted(visible()); }
+
+  el.csv.addEventListener("click", function () {
+    var head = ["SKU", "Part", "Category", "Bin", "On hand", "Reorder at", "Unit cost", "Supplier", "Last counted", "Stock value", "Status"];
+    var lines = [head.join(",")];
+    visibleSorted().forEach(function (p) {
+      var status = [isLow(p) ? "Below reorder" : "", p.order ? "To order" : ""].filter(Boolean).join("; ");
+      var cells = [p.sku, p.name, p.cat, p.bin, p.onHand, p.reorder, (p.cost / 100).toFixed(2), p.supplier,
+                   p.counted, (value(p) / 100).toFixed(2), status];
+      lines.push(cells.map(function (c) { return "\"" + String(c).replace(/"/g, "\"\"") + "\""; }).join(","));
+    });
+    var blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "sprocket-hall-parts.csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    setStatus("CSV downloaded with " + visibleSorted().length + " parts.");
+  });
+
+  el.txt.addEventListener("click", function () {
+    var list = visibleSorted();
+    var lines = ["Sprocket Hall parts list (" + list.length + " parts)", ""];
+    list.forEach(function (p) {
+      lines.push(p.sku + "  " + p.name + "  |  on hand " + p.onHand + ", reorder at " + p.reorder +
+                 "  |  " + money(p.cost) + "  |  " + p.supplier);
+    });
+    var text = lines.join("\n");
+    el.textout.value = text;
+    el.textout.hidden = false;
+    el.textBox.hidden = false;
+    el.textBox.open = true;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        setStatus("Copied " + list.length + " parts as text.");
+      }, function () {
+        el.textout.select();
+        setStatus("Could not copy automatically. The text is selected; press Ctrl+C.");
+      });
+    } else {
+      el.textout.select();
+      setStatus("The text is selected; press Ctrl+C.");
+    }
+  });
+
+  // Add a part
+  function nextSku(cat) {
+    var pre = CATS[cat], max = 0;
+    parts.forEach(function (p) {
+      if (p.sku.indexOf(pre + "-") === 0) max = Math.max(max, Number(p.sku.slice(3)));
+    });
+    return pre + "-" + String(max + 1).padStart(3, "0");
+  }
+
+  el.aCat.addEventListener("change", function () { el.aSku.value = nextSku(el.aCat.value); });
+
+  el.addForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var sku = el.aSku.value.trim().toUpperCase();
+    var name = el.aName.value.trim();
+    var cat = el.aCat.value;
+    var bin = el.aBin.value.trim();
+    var on = el.aOn.value.trim();
+    var re = el.aRe.value.trim();
+    var cost = el.aCost.value.trim();
+    var sup = el.aSup.value;
+    var err = null, cents = 0;
+
+    if (!name) err = "Enter a part name.";
+    else if (!(m = /^([A-Z]{2})-(\d{3})$/.exec(sku))) err = "SKU must be two letters, a dash and three digits, like " + CATS[cat] + "-109.";
+    else if (m[1] !== CATS[cat]) err = "SKU letters must match the category: " + CATS[cat] + ".";
+    else if (parts.some(function (p) { return p.sku === sku; })) err = "SKU " + sku + " is already used.";
+    else if (!/^[A-Za-z]\d$/.test(bin)) err = "Bin must be a letter and a digit, like A1.";
+    else if (!/^\d+$/.test(on)) err = "On hand must be a whole number, 0 or more.";
+    else if (!/^\d+$/.test(re)) err = "Reorder at must be a whole number, 0 or more.";
+    else {
+      var cm = /^\$?(\d+)(?:\.(\d{1,2}))?$/.exec(cost);
+      if (!cm) err = "Unit cost must be a dollar amount, like 3.40.";
+      else {
+        cents = Number(cm[1]) * 100 + Number((cm[2] || "0").padEnd(2, "0"));
+        if (cents < 1) err = "Unit cost must be at least $0.01.";
+      }
+    }
+    if (!err && !sup) err = "Choose a supplier.";
+    var m;
+    el.addErr.textContent = err || "";
+    if (err) return;
+
+    var part = { sku: sku, name: name, cat: cat, bin: bin.toUpperCase(), onHand: Number(on),
+                 reorder: Number(re), cost: cents, supplier: sup, counted: today(), order: false };
+    commit("Added " + sku, function () { parts.push(part); return null; });
+    el.addForm.reset();
+    el.aCat.value = cat;
+    el.aSku.value = nextSku(cat);
+    el.addErr.textContent = "";
+  });
+
+  setupSelects();
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "who": "You write for a local paper and need three facts about the water situation for a short story due in ten minutes.",
+  "goals": [
+    { "id": "headline", "say": "Find the country's status this week, in words a reader understands.", "expect": ["[Bb]elow normal"] },
+    { "id": "lastyear", "say": "Find how full the country was a year ago.", "expect": ["81\\.1"] },
+    { "id": "coldharbour", "say": "Find Coldharbour's status and what it was last week.", "expect": ["[Dd]rought", "50 ?%"] },
+    { "id": "updated", "say": "Find when the next figures come out.", "expect": ["22 March|March 22|2027-03-22"] }
+  ]
+}

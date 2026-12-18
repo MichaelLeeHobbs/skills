@@ -1,0 +1,10 @@
+{
+  "who": "You are covering for the gym manager this week. You know the instructors but not this screen.",
+  "goals": [
+    { "id": "belay", "say": "Put a Belay check on Monday evening.", "expect": [] },
+    { "id": "yoga", "say": "Move Tuesday's Yoga for climbers to Wednesday at 08:00.", "expect": [] },
+    { "id": "shorter", "say": "Cut Monday's Intro to bouldering to one hour.", "expect": [] },
+    { "id": "kids", "say": "Put the extra Kids' club on Saturday afternoon, with whoever can take it.", "expect": [] },
+    { "id": "dev", "say": "Find out how many hours Dev teaches this week.", "expect": ["\\b5(\\.5| ?h ?30)\\b|\\b5:30\\b"] }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "who": "You help out in the joinery's office two days a week. You know the price list, but you have not written an invoice in this screen before.",
+  "goals": [
+    { "id": "customer", "say": "Start an invoice for Brindle Housing Co-operative, dated 20 March 2027, and find out when it is due.", "expect": ["2027-04-30|30 Apr(il)? 2027|Apr(il)? 30,? 2027|30/04/2027"] },
+    { "id": "glazing", "say": "Bill 12 secondary glazing panels and draught-proofing for 12 windows.", "expect": ["2[, ]?520\\.00", "780\\.00"] },
+    { "id": "fitting", "say": "Add 3 days of fitting, with a 5% discount on the fitting only.", "expect": ["798\\.00"] },
+    { "id": "deposit", "say": "They paid £500 up front. Find the balance they owe.", "expect": ["3[, ]?922\\.60"] },
+    { "id": "draft", "say": "Save it as a draft; it is not ready to send yet.", "expect": [] }
+  ]
+}

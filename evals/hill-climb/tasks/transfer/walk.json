@@ -1,0 +1,12 @@
+{
+  "who": "Your sister lives in Mexico and you want to send her money for her birthday. You have never used a money transfer service. She texted you her bank details.",
+  "goals": [
+    { "id": "country", "say": "She lives in Mexico. Set that up.", "expect": ["MXN|Mexican peso"] },
+    { "id": "amount", "say": "You want to send $750.", "expect": ["750"] },
+    { "id": "pay", "say": "You want it to reach her today, and you would rather not pay by credit card. Find out what it costs and how much she gets.", "expect": ["9\\.24", "12[, ]?741\\.07"] },
+    { "id": "recipient", "say": "Her name is Lucía Fernández. Her text says her CLABE is 012 180 00123456789 0. Give the screen her details.", "expect": ["0[ -]?1[ -]?2[ -]?1[ -]?8[ -]?0[ -]?0[ -]?0[ -]?1[ -]?2[ -]?3[ -]?4[ -]?5[ -]?6[ -]?7[ -]?8[ -]?9[ -]?0"] },
+    { "id": "change", "say": "You decide to send $800 instead. Change it without typing her details again.", "expect": ["13[, ]?591\\.61"] },
+    { "id": "review", "say": "Check everything once more, note when it will arrive, and send it.", "expect": ["Luc[ií]a Fern[aá]ndez"] },
+    { "id": "track", "say": "Find the reference you would use to track it.", "expect": ["FL-?\\d{8}"] }
+  ]
+}

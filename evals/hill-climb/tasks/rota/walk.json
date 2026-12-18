@@ -1,0 +1,13 @@
+{
+  "who": "You manage the gym and you are planning next week between customers at the front desk. You know your instructors and rooms well.",
+  "goals": [
+    { "id": "move", "say": "Wednesday's Kids' club has to move to Thursday, at the same time.", "expect": [] },
+    { "id": "longer", "say": "Make Saturday's lead climbing course two hours long instead of an hour and a half.", "expect": [] },
+    { "id": "place", "say": "Fit the Technique workshop in on Friday afternoon, with whoever can teach it then.", "expect": [] },
+    { "id": "clash", "say": "Bea asks to run Women's night on Wednesday at 19:00 instead of Friday. Try it. If the screen will not allow it, find out why, and leave it on Friday.", "expect": [] },
+    { "id": "room", "say": "Sunday's Family session has to move to the Main wall. Do it, and deal with anything that stops you.", "expect": [] },
+    { "id": "ill", "say": "Bea is ill on Thursday. Give her Intro to bouldering that evening to Cal.", "expect": [] },
+    { "id": "day", "say": "Look at Thursday on its own and find out who teaches the Fingerboard clinic.", "expect": [] },
+    { "id": "hours", "say": "Find out how many hours Bea teaches this week now.", "expect": ["\\b6(\\.5| ?h ?30)\\b|\\b6:30\\b"] }
+  ]
+}

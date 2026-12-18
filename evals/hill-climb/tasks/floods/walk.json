@@ -1,0 +1,12 @@
+{
+  "who": "You live in the valley and a friend sent you this story. You are curious but doubtful about numbers in the news, and you have never studied statistics.",
+  "goals": [
+    { "id": "finding", "say": "Find out how many floods the official record missed.", "expect": ["\\b12\\b"] },
+    { "id": "method", "say": "Find out what makes a day count as a possible flood.", "expect": ["5 ?(x|×|times)|five times", "\\b12\\b"] },
+    { "id": "corran", "say": "You remember water in the streets of Corran in the summer of 2007. Find out whether the story has anything on it.", "expect": ["21 July|July 21|2007-07-21"] },
+    { "id": "confirmed", "say": "Find out how many of the missed floods were confirmed some other way.", "expect": ["\\b8\\b"] },
+    { "id": "limits", "say": "Find one kind of flood this method would never catch.", "expect": ["fewer than 12|under 12|not insured|uninsured|\\brent"] },
+    { "id": "sources", "say": "Find where the claims came from.", "expect": ["Wenmere Mutual"] },
+    { "id": "share", "say": "Your neighbour only cares about the limits. Get a link that takes them straight to that part.", "expect": [] }
+  ]
+}

@@ -1,7 +1,11 @@
 // Drives one screen the way a person would, and counts what it took. Node built-ins and an installed Chrome or Edge only.
 //
-//   node drive.mjs open <file, folder or url> --session <dir> [--size 1280x800] [--phone] [--net] [--init <file.js>]
+//   node drive.mjs open <file, folder or url> --session <dir> [--size 1280x800] [--phone] [--net] [--init <file.js>] [--profile <dir>]
 //   node drive.mjs <command> ...            (run from the folder that holds session/, or pass --session <dir>)
+//   node drive.mjs signin <profile dir> <url>   (a person at a terminal signs a profile in by hand, once)
+//
+// --profile opens a copy of a profile signed in with signin, so a walk can reach a screen behind a sign-in. The copy is
+// thrown away at close: the walk never changes the profile, and two walks can use it at once.
 //
 // Commands: look | click <ref> | at <x> <y> | type <ref> <text> | choose <ref> <option> | slide <ref> <value>
 //           key <name> | drag <ref> <ref|x,y> | scroll <up|down> [ref] | note <dead-end|wrong-field|unclear> <text>
@@ -10,11 +14,11 @@
 // Exit 0 when the command ran, 1 when the page or browser refused it, 2 on a usage error.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const self = fileURLToPath(import.meta.url);
@@ -29,7 +33,7 @@ function flags(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--phone' || a === '--net' || a === '--full') out[a.slice(2)] = true;
-    else if (a === '--session' || a === '--size' || a === '--init') out[a.slice(2)] = argv[++i];
+    else if (a === '--session' || a === '--size' || a === '--init' || a === '--profile') out[a.slice(2)] = argv[++i];
     else out._.push(a);
   }
   return out;
@@ -53,9 +57,27 @@ function inClimbFolder(p) {
 function confine(cfg) {
   if (!CONFINED) return cfg;
   if (isUrl(cfg.target)) throw new Error('a climb opens its own files, no web addresses');
+  if (cfg.profile) throw new Error('a climb uses no signed-in profile');
   const [path, query] = cfg.target.split('?');
   return { ...cfg, target: inClimbFolder(path) + (query === undefined ? '' : '?' + query), init: cfg.init && inClimbFolder(cfg.init), net: false };
 }
+
+// Windows holds lockfile open, unshared, while the browser runs; elsewhere SingletonLock names the browser's process.
+function profileInUse(dir) {
+  const lock = join(dir, 'lockfile');
+  if (existsSync(lock)) { try { closeSync(openSync(lock, 'r+')); } catch { return true; } }
+  try { process.kill(Number(readlinkSync(join(dir, 'SingletonLock')).split('-').pop()), 0); return true; } catch { return false; }
+}
+
+function checkProfile(dir) {
+  if (!existsSync(join(dir, 'Local State'))) throw new Error(`${dir} is not a browser profile: sign it in first with node drive.mjs signin ${dir} <url>`);
+  if (profileInUse(dir)) throw new Error(`${dir} is open in a browser: close that browser first`);
+}
+
+const NOT_COPIED = new Set(['Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'GraphiteDawnCache', 'ShaderCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Crashpad', 'lockfile', 'SingletonLock', 'SingletonCookie', 'SingletonSocket', 'DevToolsActivePort',
+  // Saved passwords and autofill: a walk that reaches a sign-in form must not fill it in from the profile.
+  'Login Data', 'Login Data-journal', 'Login Data For Account', 'Login Data For Account-journal', 'Web Data', 'Web Data-journal']);
+const copyProfile = (from, to) => cpSync(from, to, { recursive: true, filter: (p) => !NOT_COPIED.has(basename(p)) });
 
 function findBrowser() {
   const found = [
@@ -154,6 +176,7 @@ function pageLook() {
     const bits = [];
     if (tag === 'input' || tag === 'textarea') {
       if (/^(checkbox|radio)$/.test(el.type)) bits.push(el.checked ? 'on' : 'off');
+      else if (el.type === 'password') bits.push(el.value ? 'filled in' : 'empty');
       else if (!/^(button|submit|reset)$/.test(el.type)) bits.push(`value "${String(el.value).slice(0, 120)}"`);
       if (el.placeholder && !el.value) bits.push(`hint "${el.placeholder}"`);
       if (el.type === 'range') bits.push(`from ${el.min || 0} to ${el.max || 100}, step ${el.step || 1}`);
@@ -202,7 +225,7 @@ function pageState() {
 
 function pageAllText() {
   const t = document.body.innerText;
-  const vals = [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,select')].map((e) => (e.tagName === 'SELECT' ? e.selectedOptions[0]?.text : e.value)).filter(Boolean);
+  const vals = [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=password]),textarea,select')].map((e) => (e.tagName === 'SELECT' ? e.selectedOptions[0]?.text : e.value)).filter(Boolean);
   return t + '\n[field values] ' + vals.join(' | ');
 }
 
@@ -266,6 +289,9 @@ async function serve(config) {
   const { target, session, size, phone, net, init } = cfg;
   const url = await screenUrl(target);
   const profile = mkdtempSync(join(tmpdir(), 'hc-drive-'));
+  if (cfg.profile) {
+    try { checkProfile(cfg.profile); copyProfile(cfg.profile, profile); } catch (e) { rmSync(profile, { recursive: true, force: true }); throw e; }
+  }
   const args = ['--headless=new', '--hide-scrollbars', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--lang=en-US', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1280,900'];
   if (!net) args.push(...(await offlineArgs(url)));
   const chrome = spawn(findBrowser(), [...args, 'about:blank'], { stdio: 'ignore' });
@@ -394,7 +420,7 @@ async function serve(config) {
     const el = window.__hcRefs?.[i - 1]?.__hcField;
     if (!el) return null;
     const all = [...document.querySelectorAll('input,select,textarea,[contenteditable]')];
-    return { tag: el.tagName, type: el.type || '', value: el.value ?? el.innerText, key: el.id || el.name || 'field' + all.indexOf(el), label: (el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 60), invalid: el.getAttribute('aria-invalid') === 'true' || (el.validity ? !el.validity.valid : false) };
+    return { tag: el.tagName, type: el.type || '', value: el.type === 'password' ? (el.value ? '(hidden)' : '') : el.value ?? el.innerText, key: el.id || el.name || 'field' + all.indexOf(el), label: (el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 60), invalid: el.getAttribute('aria-invalid') === 'true' || (el.validity ? !el.validity.valid : false) };
   }, Number(ref));
 
   const verbs = {
@@ -535,17 +561,34 @@ async function serve(config) {
 
 // ---------------------------------------------------------------- client
 
+// An ordinary browser window with no debugging port, so nothing typed into it reaches this tool or a log. A climb
+// never signs in, and an agent has no terminal, so neither can open a window with the network on.
+async function signin(dir, url) {
+  if (CONFINED) { console.error('a climb signs in nowhere'); process.exit(1); }
+  if (!process.stdin.isTTY) { console.error('signin is for a person at a terminal'); process.exit(1); }
+  mkdirSync(dir, { recursive: true });
+  if (profileInUse(dir)) { console.error(`${dir} is open in a browser: close that browser first`); process.exit(1); }
+  const browser = spawn(findBrowser(), ['--user-data-dir=' + dir, '--no-first-run', '--no-default-browser-check', url], { stdio: 'ignore' });
+  console.log('Sign in in the window that opened, then close the whole browser. This tool sees nothing you type.');
+  await new Promise((r) => browser.on('exit', r));
+  // A launcher can hand over to a browser that is already running and exit at once.
+  while (profileInUse(dir)) await sleep(1000);
+  console.log(existsSync(join(dir, 'Local State')) ? `Saved. Walks use it with --profile ${dir}` : `${dir} holds no profile: the browser did not start`);
+  process.exit(existsSync(join(dir, 'Local State')) ? 0 : 1);
+}
+
 async function main() {
   const f = flags(process.argv.slice(2));
   const [cmd, ...args] = f._;
   const session = resolve(f.session || 'session');
   if (cmd === '__serve') return serve(JSON.parse(readFileSync(join(session, 'config.json'), 'utf8')));
-  if (!cmd || (cmd === 'open' && !args[0])) { console.error('usage: see the header of drive.mjs'); process.exit(2); }
+  if (!cmd || (cmd === 'open' && !args[0]) || (cmd === 'signin' && !(args[0] && isUrl(args[1] ?? '')))) { console.error('usage: see the header of drive.mjs'); process.exit(2); }
+  if (cmd === 'signin') return signin(resolve(args[0]), args[1]);
   const info = join(session, 'drive.json');
   if (cmd === 'open') {
     const [path, query] = args[0].split('?');
-    let cfg = { target: isUrl(args[0]) ? args[0] : resolve(path) + (query === undefined ? '' : '?' + query), session, size: f.size || '1280x800', phone: f.phone, net: f.net, init: f.init && resolve(f.init) };
-    try { cfg = confine(cfg); } catch (e) { console.error(e.message); process.exit(1); }
+    let cfg = { target: isUrl(args[0]) ? args[0] : resolve(path) + (query === undefined ? '' : '?' + query), session, size: f.size || '1280x800', phone: f.phone, net: f.net, init: f.init && resolve(f.init), profile: f.profile && resolve(f.profile) };
+    try { cfg = confine(cfg); if (cfg.profile) checkProfile(cfg.profile); } catch (e) { console.error(e.message); process.exit(1); }
     mkdirSync(join(session, 'shots'), { recursive: true });
     rmSync(info, { force: true });
     rmSync(join(session, 'actions.jsonl'), { force: true });

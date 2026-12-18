@@ -1,0 +1,13 @@
+{
+  "who": "You volunteer at the workshop on Saturdays and look after the parts shelves. You have just counted some stock, and today you also put together this week's order.",
+  "goals": [
+    { "id": "count", "say": "You counted the 700c inner tubes with Presta valves: there are 37 on the shelf. Put that right.", "expect": ["\\b37\\b"] },
+    { "id": "value", "say": "Find out what all the tyres and tubes on the shelves are worth now.", "expect": ["\\b513(\\.00)?\\b"] },
+    { "id": "brakes", "say": "Find out how many brake parts are below their reorder level.", "expect": [] },
+    { "id": "move", "say": "Pellam Parts has stopped selling brake parts. Move every brake part they supply to Northgate Cycle Supply in one go.", "expect": [] },
+    { "id": "undo", "say": "Pellam has changed its mind after all. Undo that supplier change.", "expect": [] },
+    { "id": "order", "say": "Mark every part that is below its reorder level as to order.", "expect": [] },
+    { "id": "send", "say": "Get the parts to order from Northgate Cycle Supply, and only those, ready to send to them.", "expect": ["DT-305|Cassette 11-speed"] },
+    { "id": "add", "say": "A new part just came in: a USB helmet light, SKU LT-504, in bin E2. There are 6, the reorder level is 3, and they cost $14.80 each from Northgate Cycle Supply. Add it.", "expect": ["LT-504"] }
+  ]
+}

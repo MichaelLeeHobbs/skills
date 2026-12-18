@@ -1,6 +1,6 @@
 // Blind judges over evidence bundles made by walk.mjs.
 //
-//   node judge.mjs pair <bundle 1> <bundle 2> --task <brief.md> --out <file.json> [--evidence full|states|stills] [--models opus,fable]
+//   node judge.mjs pair <bundle 1> <bundle 2> --task <brief.md> --out <file.json> [--evidence full|states|stills] [--models opus,fable] [--exemplar]
 //   node judge.mjs score <bundle> --task <brief.md> --out <file.json> [--n 3] [--model opus]
 //   node judge.mjs features <bundle> --task <brief.md> --out <file.json> [--model opus]
 //   All take [--ledger <file.jsonl>] [--json].
@@ -9,6 +9,7 @@
 // pair: both models, both orders. A model's verdict counts only when it gives the same answer in both orders.
 // clear is how many judgements called the difference clear. It says that something works worse, not how much looks matter.
 // Votes count picks only. share is bundle 1's part of the judgements, with every "same" counted as half.
+// --exemplar: bundle 2 is an exemplar, and the result is marked advisory.
 // score: n fresh judges on the frozen rubric; the noise floor is the larger of 0.3 and their spread.
 // features: weighs each feature the screen offers against the needs in the brief.
 // Exit 0 when every judgement is valid, 1 when one is void, 2 on a usage error.
@@ -125,8 +126,11 @@ export async function pair(b1, b2, o) {
     return { model, first, win: order[r.win] ?? 'same', margin: r.margin, why: r.why, dims, cost: r.row.cost };
   }));
   const judgements = await pool(jobs, o.width ?? 2);
-  return { mode: 'pair', evidence, bundles, overall: verdict(judgements), dimensions: Object.fromEntries(DIMENSIONS.map((d) => [d, verdict(judgements, d)])), judgements, void: judgements.filter((j) => j.void).length };
+  return { mode: 'pair', evidence, bundles, ...(o.exemplar ? { advisory: ADVISORY } : {}), overall: verdict(judgements), dimensions: Object.fromEntries(DIMENSIONS.map((d) => [d, verdict(judgements, d)])), judgements, void: judgements.filter((j) => j.void).length };
 }
+
+// The judges named most phase 2 exemplars from their screenshots alone (skills#68), so their verdict on one is not a result.
+export const ADVISORY = 'bundle 2 is an exemplar the judges may recognise: this verdict is advisory, and the owner\'s blind pick decides';
 
 export function scorePrompt(brief, rubric, side) {
   return `You are scoring one screen against a fixed rubric. You are not helping build it.
@@ -241,13 +245,13 @@ export async function features(b, o) {
 }
 
 const say = {
-  pair: (r) => [`overall: panel ${r.overall.panel}, votes ${r.overall.votes.join(' to ')} (1 = first bundle named), share ${r.overall.share}, called clear by ${r.overall.clear}`, ...DIMENSIONS.map((d) => `${d}: panel ${r.dimensions[d].panel}, votes ${r.dimensions[d].votes.join(' to ')}`)],
+  pair: (r) => [...(r.advisory ? [r.advisory] : []), `overall: panel ${r.overall.panel}, votes ${r.overall.votes.join(' to ')} (1 = first bundle named), share ${r.overall.share}, called clear by ${r.overall.clear}`, ...DIMENSIONS.map((d) => `${d}: panel ${r.dimensions[d].panel}, votes ${r.dimensions[d].votes.join(' to ')}`)],
   score: (r) => (r.mean === null ? [`void: all ${r.void} runs gave no valid score`] : [`mean ${r.mean.toFixed(2)}, noise floor ${r.noise?.toFixed(2) ?? 'unknown'}`, ...r.runs.map((x) => x.scores.join(' '))]),
   features: (r) => (r.counts ? [`${r.verdict}: ${r.why}`, `needs met by ${r.counts.need} features, ${r.counts.earns} extras earn their place, ${r.counts.surplus} surplus (${r.counts.loudSurplus} loud), ${r.counts.missing} needs missing, ${r.counts.thin} thin`, `first change: ${r.change}`] : ['void']),
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const f = parseFlags(process.argv.slice(2), ['json']);
+  const f = parseFlags(process.argv.slice(2), ['json', 'exemplar']);
   const [mode, b1, b2] = f._;
   const bad = !say[mode] || !b1 || (mode === 'pair' && !b2) || !f.task || !f.out || (f.evidence && !['full', 'states', 'stills'].includes(f.evidence));
   if (bad) { console.error('usage: node judge.mjs pair|score|features <bundle> [bundle] --task <brief.md> --out <file.json>'); process.exit(2); }

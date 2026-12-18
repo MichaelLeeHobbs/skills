@@ -71,9 +71,9 @@ export function layOut(cwd, o) {
   for (const f of ['brief.md', 'facts.md', 'start.html', ...(o.arm === 'use' ? ['practice.json'] : [])]) copyFileSync(join(task, f), join(cwd, 'work', f));
   buildSkill(o.arm, join(cwd, 'skill'));
   for (const f of ['stills.mjs', 'check.mjs']) copyFileSync(join(here, 'climb-tools', f), join(cwd, 'tools', f));
-  const driver = readFileSync(join(here, 'drive.mjs'), 'utf8'), offline = driver.replace("a === '--net' || ", '');
-  if (offline === driver) throw new Error('could not take the network flag out of the climb\'s copy of drive.mjs');
-  writeFileSync(join(cwd, 'tools/drive.mjs'), offline);
+  const driver = readFileSync(join(here, 'drive.mjs'), 'utf8'), netFlag = "a === '--net' || ", open = 'const CONFINED = false;';
+  if (!driver.includes(netFlag) || !driver.includes(open)) throw new Error('could not take the network flag out of the climb\'s copy of drive.mjs, or confine it to the climb\'s folder');
+  writeFileSync(join(cwd, 'tools/drive.mjs'), driver.replace(netFlag, '').replace(open, 'const CONFINED = true;'));
   if (o.arm === 'pairwise') {
     if (!o.refs || !existsSync(o.refs)) throw new Error('the pairwise arm needs --refs');
     cpSync(resolve(o.refs), join(cwd, 'refs'), { recursive: true });
@@ -132,12 +132,12 @@ export async function climb(o) {
     if (!before.session || before.costUnknown) throw new Error(`${o.name} cannot be carried on (stop: ${before.stop}): a step was killed, so its spend is unknown`);
     cwd = before.ranIn;
     if (existsSync(cwd)) throw new Error(`${cwd} is still there: is the climb running?`);
-    cpSync(out, cwd, { recursive: true, filter: (p) => !['result.json', 'transcripts'].some((n) => p === join(out, n)) });
+    try { cpSync(out, cwd, { recursive: true, filter: (p) => !['result.json', 'transcripts'].some((n) => p === join(out, n)) }); } catch (e) { dropFolder(cwd); throw e; }
   } else {
+    if (!o.prepare && existsSync(out)) throw new Error(`${out} exists: a climb is never run twice`);
     cwd = runFolder(`climb-${o.name}`);
-    layOut(cwd, o);
+    try { layOut(cwd, o); } catch (e) { dropFolder(cwd); throw e; }
     if (o.prepare) return { cwd };
-    if (existsSync(out)) throw new Error(`${out} exists: a climb is never run twice`);
   }
   const r = await work(cwd, o, before);
   cpSync(cwd, out, { recursive: true, filter: (p) => !/[\\/]session[\\/]profile/.test(p) });

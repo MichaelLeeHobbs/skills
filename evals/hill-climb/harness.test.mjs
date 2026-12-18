@@ -1,13 +1,14 @@
 // node --test evals/hill-climb/harness.test.mjs      No model calls. Needs Chrome or Edge, and fails without one.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ARMS, applyEdits, buildSkill, climb, finished, layOut } from './climb.mjs';
-import { noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
+import { features, noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
 import { describe as describeWalk, summarise } from './walk.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -97,6 +98,207 @@ describe('driving a screen', () => {
   test('an unknown command is a usage error', () => {
     assert.equal(spawnSync(process.execPath, [join(here, 'drive.mjs'), 'fly', '--session', dir]).status, 2);
   });
+});
+
+describe('offline means no request leaves the browser', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-test-'));
+  const run = (args, cwd) => new Promise((done) => execFile(process.execPath, args, { cwd, encoding: 'utf8' }, (e, stdout, stderr) => done({ status: e ? e.code : 0, out: stdout + stderr })));
+  const servers = [];
+  const hits = [];
+  let page, climbDir;
+
+  const listen = (host) => new Promise((done) => {
+    const s = createServer((req, res) => { hits.push(host); res.writeHead(200, { 'access-control-allow-origin': '*' }).end('ok'); });
+    s.on('error', () => done(null));
+    s.listen(0, host, () => { servers.push(s); done(s.address().port); });
+  });
+  // Waits for the page's own requests to settle, by what the page says, not by time.
+  const results = async (drive) => {
+    for (let i = 0; i < 40; i++) {
+      const t = (await drive('text')).out;
+      if (!t.includes('pending')) return t;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    throw new Error('the page never finished its requests');
+  };
+
+  before(async () => {
+    const v4 = await listen('127.0.0.1'), v6 = await listen('::1');
+    const urls = { v4: `http://127.0.0.1:${v4}/`, public: 'http://192.0.2.1/', ...(v6 ? { v6: `http://[::1]:${v6}/` } : {}) };
+    page = `<!doctype html><body>${Object.keys(urls).map((k) => `<p id="${k}">${k} pending</p>`).join('')}<script>
+      for (const [k, u] of Object.entries(${JSON.stringify(urls)})) fetch(u, { mode: 'no-cors', signal: AbortSignal.timeout(4000) })
+        .then(() => 'reached', (e) => (e.name === 'TimeoutError' ? 'timed out' : 'refused'))
+        .then((r) => { document.getElementById(k).textContent = k + ' ' + r; });
+    </script>`;
+    writeFileSync(join(dir, 'page.html'), page);
+    climbDir = join(dir, 'climb');
+    mkdirSync(climbDir);
+    layOut(climbDir, { task: 'payback', arm: 'baseline', rounds: 10 });
+    writeFileSync(join(climbDir, 'page.html'), page);
+  });
+  after(() => { for (const s of servers) s.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); });
+
+  test('a page cannot reach a literal IP address, loopback included, and is told so at once', async () => {
+    const session = join(dir, 'off');
+    const drive = (...a) => run([join(here, 'drive.mjs'), ...a, '--session', session]);
+    assert.equal((await drive('open', join(dir, 'page.html'))).status, 0);
+    try {
+      const t = await results(drive);
+      assert.doesNotMatch(t, /reached|timed out/);
+      assert.match(t, /v4 refused/);
+      assert.match(t, /public refused/);
+      assert.deepEqual(hits, []);
+    } finally { await drive('close'); }
+  });
+
+  test('the network is on when asked', async () => {
+    const session = join(dir, 'on');
+    const drive = (...a) => run([join(here, 'drive.mjs'), ...a, '--session', session]);
+    hits.length = 0;
+    assert.equal((await drive('open', join(dir, 'page.html'), '--net')).status, 0);
+    try {
+      assert.match(await results(drive), /v4 reached/);
+      assert.ok(hits.includes('127.0.0.1'));
+    } finally { await drive('close'); }
+  });
+
+  test('a built app served from a folder still loads offline', async () => {
+    const app = join(dir, 'app');
+    mkdirSync(app);
+    writeFileSync(join(app, 'index.html'), '<!doctype html><p id="out">not loaded</p><script type="module" src="./main.js"></script>');
+    writeFileSync(join(app, 'main.js'), "import { word } from './word.js'; document.getElementById('out').textContent = word;");
+    writeFileSync(join(app, 'word.js'), "export const word = 'module loaded';");
+    const session = join(dir, 'app-session');
+    const drive = (...a) => run([join(here, 'drive.mjs'), ...a, '--session', session]);
+    assert.equal((await drive('open', app)).status, 0);
+    try { assert.match((await drive('text')).out, /module loaded/); } finally { await drive('close'); }
+  });
+
+  test('a climb that writes its own driver settings still gets no network', async () => {
+    const session = join(climbDir, 'session');
+    mkdirSync(join(session, 'shots'), { recursive: true });
+    writeFileSync(join(session, 'config.json'), JSON.stringify({ target: join(climbDir, 'page.html'), session, size: '1280x800', net: true }));
+    hits.length = 0;
+    const daemon = execFile(process.execPath, ['tools/drive.mjs', '__serve', '--session', session], { cwd: climbDir });
+    const drive = (...a) => run(['tools/drive.mjs', ...a, '--session', session], climbDir);
+    try {
+      for (let i = 0; i < 100 && !readdirSync(session).includes('drive.json'); i++) await new Promise((r) => setTimeout(r, 100));
+      assert.match(await results(drive), /v4 refused/);
+      assert.deepEqual(hits, []);
+    } finally { await drive('close'); daemon.kill(); }
+  });
+});
+
+describe('a climb opens nothing outside its own folder', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-test-'));
+  const cwd = join(dir, 'climb');
+  const drive = (...a) => spawnSync(process.execPath, ['tools/drive.mjs', ...a, '--session', join(cwd, 'session')], { cwd, encoding: 'utf8', timeout: 60000 });
+  before(() => {
+    mkdirSync(cwd);
+    layOut(cwd, { task: 'payback', arm: 'baseline', rounds: 10 });
+    writeFileSync(join(dir, 'outside.html'), '<!doctype html><p>held out</p><script>parent.postMessage("outside loaded", "*")</script>');
+    writeFileSync(join(dir, 'outside.js'), 'document.title = "held out"');
+    writeFileSync(join(cwd, 'inside.html'), '<!doctype html><p>own page</p>');
+    symlinkSync(dir, join(cwd, 'link'), 'junction');
+  });
+  after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
+
+  test('a path outside the folder, through a link or as a script to load first, is refused before a browser starts', () => {
+    for (const args of [[join(dir, 'outside.html')], ['../outside.html'], ['link/outside.html'], [join(here, 'tasks/payback/walk.json')], ['inside.html', '--init', '../outside.js'], ['https://example.com/']]) {
+      const r = drive('open', ...args);
+      assert.equal(r.status, 1, args.join(' '));
+      assert.match(r.stdout + r.stderr, /outside this climb's folder|no web addresses/, args.join(' '));
+    }
+  });
+
+  test('a page inside the folder can neither go to nor frame a file outside it', async () => {
+    const outside = pathToFileURL(join(dir, 'outside.html')).href;
+    mkdirSync(join(cwd, 'checkpoints'), { recursive: true });
+    writeFileSync(join(cwd, 'checkpoints/go.html'), `<!doctype html><p>own page</p><script>location.href = ${JSON.stringify(outside)}</script>`);
+    writeFileSync(join(cwd, 'checkpoints/frame.html'), `<!doctype html><p id="r">frame pending</p><iframe src=${JSON.stringify(outside)}></iframe><script>
+      addEventListener('message', (e) => { r.textContent = e.data; });
+      setTimeout(() => { if (r.textContent === 'frame pending') r.textContent = 'frame blocked'; }, 2000);
+    </script>`);
+    for (const [page, want] of [['checkpoints/frame.html', /frame blocked/], ['checkpoints/go.html', /own page/]]) {
+      assert.equal(drive('open', page).status, 0, page);
+      try {
+        let t = '';
+        for (let i = 0; i < 20 && !want.test(t) && !/held out|outside loaded/.test(t); i++) {
+          if (i) await new Promise((r) => setTimeout(r, 250));
+          t = drive('text').stdout;
+        }
+        assert.doesNotMatch(t, /held out|outside loaded/, page);
+        assert.match(t, want, page);
+      } finally { drive('close'); }
+    }
+  });
+
+  test('a driver started by hand from settings the climb wrote refuses the same paths', () => {
+    const session = join(cwd, 'session');
+    mkdirSync(session, { recursive: true });
+    writeFileSync(join(session, 'config.json'), JSON.stringify({ target: join(here, 'tasks/payback/walk.json'), session, size: '1280x800' }));
+    const r = drive('__serve');
+    assert.notEqual(r.status, 0);
+    assert.equal(r.error, undefined, 'it stopped on its own, before starting a browser');
+    assert.match(r.stdout + r.stderr, /outside this climb's folder/);
+  });
+});
+
+describe('harness errors say what is wrong and leave nothing behind', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-test-'));
+  const bin = process.env.CLAUDE_BIN;
+  const bundle = join(dir, 'bundle');
+  before(() => {
+    // No model may be called here: a call that slipped through fails at once.
+    process.env.CLAUDE_BIN = join(dir, 'no-such-agent');
+    mkdirSync(join(bundle, 'stills'), { recursive: true });
+    writeFileSync(join(bundle, 'stills', 'desktop-start.png'), 'x');
+    writeFileSync(join(bundle, 'walk.md'), 'walk');
+    writeFileSync(join(dir, 'brief.md'), 'brief');
+  });
+  after(() => {
+    if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const leftovers = (name) => readdirSync(tmpdir()).filter((f) => f.startsWith(`hc-eval-climb-${name}-`));
+
+  test('a features judgement of a bundle with no screen text names the bundle and the files it wanted', async () => {
+    await assert.rejects(features(bundle, { task: join(dir, 'brief.md') }), (e) => e.message.includes(bundle) && /desktop-start\.txt/.test(e.message) && /phone-start\.txt/.test(e.message));
+  });
+
+  test('a climb refuses a results folder that exists, and one that cannot start leaves no work folder', async () => {
+    const name = `t${process.pid}x${Date.now()}`;
+    mkdirSync(join(dir, 'out', name), { recursive: true });
+    await assert.rejects(climb({ name, out: join(dir, 'out'), task: 'payback', arm: 'baseline', budget: 14, rounds: 10 }), /exists/);
+    assert.deepEqual(leftovers(name), []);
+    await assert.rejects(climb({ name: name + 'p', out: join(dir, 'out'), task: 'payback', arm: 'pairwise', budget: 14, rounds: 10 }), /--refs/);
+    assert.deepEqual(leftovers(name + 'p'), []);
+  });
+
+  test('a score with every run void says so and exits 1, never NaN', () => {
+    const r = spawnSync(process.execPath, [join(here, 'judge.mjs'), 'score', bundle, '--task', join(dir, 'brief.md'), '--out', join(dir, 'score.json'), '--n', '2'], { encoding: 'utf8', env: { ...process.env } });
+    assert.equal(r.status, 1);
+    assert.doesNotMatch(r.stdout + r.stderr, /NaN/);
+    assert.match(r.stdout, /void: all 2 runs/);
+    assert.equal(JSON.parse(read(join(dir, 'score.json'))).mean, null);
+  });
+});
+
+test('a goal pattern matches the goal met, not the words of the goal or a neighbouring choice', () => {
+  const pattern = (file, id) => new RegExp(JSON.parse(read(join(here, 'tasks/payback', file))).goals.find((g) => g.id === id).expect[0], 'i');
+  const cases = [
+    // The page text lists every option of a dropdown, so only the chosen values after [field values] count.
+    ...['Nimbus Small: $0.30', 'Nimbus: $2.00', 'Nimbus Max: $5.00'].map((chosen) => ['practice.json', 'hosted', `Hosted model\nNimbus Small: $0.30\nNimbus: $2.00\nNimbus Max: $5.00\n[field values] Cedar Tower | ${chosen}`, chosen.startsWith('Nimbus:')]),
+    ['practice.json', 'hosted', 'Pick one: Nimbus Small, Nimbus, Nimbus Max\n[field values] Cedar Tower', false],
+    ['practice.json', 'hosted', '[field values] Nimbus ($2.00 / $8.00)', true],
+    ['walk.json', 'usage', '600,000 tokens a day', true],
+    ['walk.json', 'usage', '0.6 million tokens', true],
+    ['walk.json', 'usage', 'Use twice as much as typical', false],
+    ['walk.json', 'usage', 'double the usual', false],
+    ['walk.json', 'usage', '2x typical', false],
+    ['walk.json', 'usage', '1,600,000 tokens a day', false],
+  ];
+  for (const [file, id, text, met] of cases) assert.equal(pattern(file, id).test(text), met, `${id}: ${text}`);
 });
 
 test('a walk is counted from the log, with the user claim and the check kept apart', () => {
@@ -252,9 +454,10 @@ describe('running a climb', () => {
   });
 
   test('stills are taken at both sizes and in a named state, and a state that cannot be reached is reported', () => {
-    writeFileSync(join(dir, 'p.html'), '<!doctype html><label>Price <input oninput="document.title=this.value"></label><button>Go</button>');
-    writeFileSync(join(dir, 's.json'), JSON.stringify([{ name: 'own', do: [['set', 'Price', '5'], ['click', 'Go']] }, { name: 'lost', do: [['click', 'Stop']] }]));
-    const r = spawnSync(process.execPath, [join(dir, 'run-baseline/tools/stills.mjs'), join(dir, 'p.html'), join(dir, 'shots'), join(dir, 's.json')], { encoding: 'utf8' });
+    const cwd = join(dir, 'run-baseline');
+    writeFileSync(join(cwd, 'p.html'), '<!doctype html><label>Price <input oninput="document.title=this.value"></label><button>Go</button>');
+    writeFileSync(join(cwd, 's.json'), JSON.stringify([{ name: 'own', do: [['set', 'Price', '5'], ['click', 'Go']] }, { name: 'lost', do: [['click', 'Stop']] }]));
+    const r = spawnSync(process.execPath, [join(cwd, 'tools/stills.mjs'), join(cwd, 'p.html'), join(dir, 'shots'), join(cwd, 's.json')], { encoding: 'utf8' });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /lost on phone: no control to click with the words "Stop"/);
     assert.deepEqual(readdirSync(join(dir, 'shots')).sort(), ['laptop-full.png', 'laptop.png', 'own-laptop.png', 'own-phone.png', 'phone-full.png', 'phone.png']);

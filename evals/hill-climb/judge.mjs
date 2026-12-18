@@ -180,7 +180,7 @@ export async function score(b, o) {
   }), o.width ?? 2);
   const good = runs.filter(Boolean);
   const means = good.map((r) => r.mean);
-  return { mode: 'score', bundle: resolve(b), runs: good, mean: means.reduce((a, c) => a + c, 0) / means.length, noise: means.length > 1 ? noiseFloor(means) : null, void: runs.length - good.length };
+  return { mode: 'score', bundle: resolve(b), runs: good, mean: means.length ? means.reduce((a, c) => a + c, 0) / means.length : null, noise: means.length > 1 ? noiseFloor(means) : null, void: runs.length - good.length };
 }
 
 export function featuresPrompt(brief, side) {
@@ -230,8 +230,10 @@ export function parseFeatures(text) {
 }
 
 export async function features(b, o) {
-  const cwd = runFolder('features'), bundle = resolve(b);
+  const bundle = resolve(b);
   const text = ['desktop', 'phone'].map((w) => join(bundle, `${w}-start.txt`)).find((p) => existsSync(p));
+  if (!text) throw new Error(`${bundle} has neither desktop-start.txt nor phone-start.txt: is it a bundle that walk.mjs wrote?`);
+  const cwd = runFolder('features');
   const side = { stills: lay(bundle, join(cwd, 'screen'), 'full'), walk: readFileSync(join(bundle, 'walk.md'), 'utf8'), text: readFileSync(text, 'utf8').slice(0, 14000) };
   const r = await retry((i) => ask({ model: o.model ?? 'opus', prompt: featuresPrompt(readFileSync(o.task, 'utf8'), side), cwd, deny: ['Agent', 'Bash', 'Write', 'Edit'], budget: o.budget ?? 1, label: `features ${o.label ?? ''} try=${i + 1}`, ledger: o.ledger }), parseFeatures);
   dropFolder(cwd);
@@ -240,7 +242,7 @@ export async function features(b, o) {
 
 const say = {
   pair: (r) => [`overall: panel ${r.overall.panel}, votes ${r.overall.votes.join(' to ')} (1 = first bundle named), share ${r.overall.share}, called clear by ${r.overall.clear}`, ...DIMENSIONS.map((d) => `${d}: panel ${r.dimensions[d].panel}, votes ${r.dimensions[d].votes.join(' to ')}`)],
-  score: (r) => [`mean ${r.mean.toFixed(2)}, noise floor ${r.noise?.toFixed(2) ?? 'unknown'}`, ...r.runs.map((x) => x.scores.join(' '))],
+  score: (r) => (r.mean === null ? [`void: all ${r.void} runs gave no valid score`] : [`mean ${r.mean.toFixed(2)}, noise floor ${r.noise?.toFixed(2) ?? 'unknown'}`, ...r.runs.map((x) => x.scores.join(' '))]),
   features: (r) => (r.counts ? [`${r.verdict}: ${r.why}`, `needs met by ${r.counts.need} features, ${r.counts.earns} extras earn their place, ${r.counts.surplus} surplus (${r.counts.loudSurplus} loud), ${r.counts.missing} needs missing, ${r.counts.thin} thin`, `first change: ${r.change}`] : ['void']),
 };
 

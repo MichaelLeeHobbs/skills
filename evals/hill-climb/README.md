@@ -73,7 +73,7 @@ Add `--ledger costs.jsonl` to any of them to record what each call cost. Keep bu
 
 ## How to read the results
 
-- **A walk is one person's path.** The walker is a model and takes a slightly different path each time. A missed goal, a dead end or a refused value is evidence. Two clicks more or less is luck.
+- **A walk is one person's path.** The walker is a model and takes a slightly different path each time. A missed goal, a dead end or a refused value is evidence. Two clicks more or less is luck. `walk.mjs --repeat <n>` walks each size n times with separate walkers and gives the judges every walk, so a snag only one walk hit reads as luck. The stills and the screen text come from the first walk. Walk everything you compare with the same `--repeat`: a pair walked a different number of times is refused, and rubric scores from different repeats do not compare.
 - **The log and the user are kept apart.** Counts marked "log" come from the page. Moments marked "user" are the walker's own words. The walk's result also lists, per goal, any `expect` pattern from `walk.json` the page text did not match. That list never reaches the judges: a screen may say the right thing in words the pattern does not know, so check it by hand before you rely on it.
 - **Practice goals and scoring goals are kept apart.** A climb may fix whatever its own judge complains about. It counts as better only when the gain holds on goals that it never saw.
 - **A pair verdict counts only when it is stable.** Two models judge in both orders. A model that changes its pick with the order counts as split, and the panel agrees only when both models are stable and pick the same version.

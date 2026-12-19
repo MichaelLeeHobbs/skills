@@ -1,7 +1,7 @@
 // Walks a first-time user through a screen and writes the evidence bundle the judges read.
 //
 //   node walk.mjs <screen: file, folder or url> --task <walk.json> --out <bundle folder>
-//                 [--model sonnet] [--only desktop|phone] [--net] [--init <file.js>] [--profile <dir>] [--ledger <file.jsonl>] [--json]
+//                 [--model sonnet] [--only desktop|phone] [--repeat <n>] [--net] [--init <file.js>] [--profile <dir>] [--ledger <file.jsonl>] [--json]
 //
 // The walker is told what it wants, never which control gives it. It sees screenshots and a list of what is on
 // screen, not the source. --profile walks a screen behind a sign-in, from a profile signed in with drive.mjs signin.
@@ -136,7 +136,8 @@ export function describe(way, s) {
   ].join('\n');
 }
 
-async function walkOnce(way, o) {
+async function walkOnce(way, o, n = 1) {
+  const name = n === 1 ? way : `${way}-${n}`;
   const cwd = runFolder('walk');
   mkdirSync(join(cwd, 'tools'));
   copyFileSync(join(here, 'drive.mjs'), join(cwd, 'tools/drive.mjs'));
@@ -147,17 +148,19 @@ async function walkOnce(way, o) {
   const opened = await open();
   if (opened.code !== 0) { dropFolder(cwd); throw new Error(`${way}: the screen did not open: ${opened.err}`); }
   try {
-    const full = `${way}-start-full`;
-    await drive('shot', `${way}-start`);
-    await drive('shot', full, '--full');
-    const text = (await drive('text')).out;
-    await drive('size', sizeOf(way, o.task).split('x')[0] + 'x3200', ...WAYS[way].args);
-    const controls = (await drive('look')).out.split('controls on screen:\n')[1] ?? '';
-    await drive('size', sizeOf(way, o.task), ...WAYS[way].args);
-    writeFileSync(join(bundle, `${way}-start.txt`), `${text}\n\n[controls]\n${controls}`);
-    for (const n of [`${way}-start`, full]) copyFileSync(join(cwd, 'session/shots', n + '.png'), join(bundle, 'stills', n + '.png'));
+    if (n === 1) {
+      const full = `${way}-start-full`;
+      await drive('shot', `${way}-start`);
+      await drive('shot', full, '--full');
+      const text = (await drive('text')).out;
+      await drive('size', sizeOf(way, o.task).split('x')[0] + 'x3200', ...WAYS[way].args);
+      const controls = (await drive('look')).out.split('controls on screen:\n')[1] ?? '';
+      await drive('size', sizeOf(way, o.task), ...WAYS[way].args);
+      writeFileSync(join(bundle, `${way}-start.txt`), `${text}\n\n[controls]\n${controls}`);
+      for (const s of [`${way}-start`, full]) copyFileSync(join(cwd, 'session/shots', s + '.png'), join(bundle, 'stills', s + '.png'));
+    }
 
-    const r = await ask({ model: o.model ?? 'sonnet', prompt: walkerPrompt(o.task, way), cwd, tools: ['Bash(node tools/drive.mjs *)', 'Read'], deny: ['Read(./session/*.json)', 'Read(./session/*.jsonl)', 'Read(./tools/**)', 'Agent', 'Write', 'Edit', 'Glob', 'Grep'], budget: o.budget ?? 2, label: `walk ${o.label ?? ''} ${way}`.replace(/\s+/g, ' '), ledger: o.ledger });
+    const r = await ask({ model: o.model ?? 'sonnet', prompt: walkerPrompt(o.task, way), cwd, tools: ['Bash(node tools/drive.mjs *)', 'Read'], deny: ['Read(./session/*.json)', 'Read(./session/*.jsonl)', 'Read(./tools/**)', 'Agent', 'Write', 'Edit', 'Glob', 'Grep'], budget: o.budget ?? 2, label: `walk ${o.label ?? ''} ${name}`.replace(/\s+/g, ' '), ledger: o.ledger });
     const log = join(cwd, 'session/actions.jsonl');
     const actions = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
     const s = summarise(o.task, actions, r.text);
@@ -165,11 +168,11 @@ async function walkOnce(way, o) {
     s.cost = r.row.cost;
     for (const g of s.goals) {
       const from = join(cwd, 'session/shots', `step-${g.id}.png`);
-      if (existsSync(from)) copyFileSync(from, join(bundle, 'stills', `${way}-after-${g.id}.png`));
+      if (n === 1 && existsSync(from)) copyFileSync(from, join(bundle, 'stills', `${way}-after-${g.id}.png`));
     }
-    writeFileSync(join(bundle, `${way}-actions.jsonl`), actions.map((a) => JSON.stringify(a)).join('\n') + '\n');
-    writeFileSync(join(bundle, `${way}-report.txt`), r.text || r.error || '');
-    return [way, s];
+    writeFileSync(join(bundle, `${name}-actions.jsonl`), actions.map((a) => JSON.stringify(a)).join('\n') + '\n');
+    writeFileSync(join(bundle, `${name}-report.txt`), r.text || r.error || '');
+    return [(o.repeat ?? 1) > 1 ? `${way} ${n}` : way, s];
   } finally {
     await drive('close');
     dropFolder(cwd);
@@ -179,16 +182,18 @@ async function walkOnce(way, o) {
 export async function walk(o) {
   rmSync(join(resolve(o.out), 'stills'), { recursive: true, force: true });
   const ways = o.only ? [o.only] : Object.keys(WAYS);
-  const done = Object.fromEntries(await pool(ways.map((w) => () => walkOnce(w, o)), o.width ?? 2));
+  const repeat = Number(o.repeat ?? 1);
+  const runs = ways.flatMap((w) => Array.from({ length: repeat }, (_, i) => [w, i + 1]));
+  const done = Object.fromEntries(await pool(runs.map(([w, n]) => () => walkOnce(w, o, n)), o.width ?? 2));
   await sheets(resolve(o.out), o.task.goals.map((g) => g.id));
   writeFileSync(join(resolve(o.out), 'walk.json'), JSON.stringify(done, null, 2) + '\n');
-  writeFileSync(join(resolve(o.out), 'walk.md'), ways.map((w) => describe(w, done[w])).join('\n'));
+  writeFileSync(join(resolve(o.out), 'walk.md'), Object.keys(done).map((w) => describe(w, done[w])).join('\n'));
   return done;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const f = parseFlags(process.argv.slice(2), ['net', 'json']);
-  if (!f._[0] || !f.task || !f.out || (f.only && !WAYS[f.only])) { console.error('usage: node walk.mjs <screen> --task <walk.json> --out <folder>'); process.exit(2); }
+  if (!f._[0] || !f.task || !f.out || (f.only && !WAYS[f.only]) || (f.repeat !== undefined && !(Number.isInteger(Number(f.repeat)) && Number(f.repeat) >= 1))) { console.error('usage: node walk.mjs <screen> --task <walk.json> --out <folder>'); process.exit(2); }
   const screen = /^https?:/.test(f._[0]) ? f._[0] : resolve(f._[0].split('?')[0]) + (f._[0].includes('?') ? '?' + f._[0].split('?')[1] : '');
   const done = await walk({ ...f, screen, task: JSON.parse(readFileSync(f.task, 'utf8')), label: f.label ?? f.out });
   console.log(f.json ? JSON.stringify(done) : readFileSync(join(resolve(f.out), 'walk.md'), 'utf8'));

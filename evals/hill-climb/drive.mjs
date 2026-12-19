@@ -595,7 +595,7 @@ async function main() {
     writeFileSync(join(session, 'config.json'), JSON.stringify(cfg));
     const err = openSync(join(session, 'daemon.log'), 'w');
     spawn(process.execPath, [self, '__serve', '--session', session], { detached: true, stdio: ['ignore', err, err], windowsHide: true, cwd: dirname(session) }).unref();
-    for (let i = 0, n = cfg.net ? 750 : 300; i < n; i++) { if (existsSync(info)) { console.log('open'); return; } await sleep(100); }
+    for (let i = 0, n = cfg.net ? 750 : 600; i < n; i++) { if (existsSync(info)) { console.log('open'); return; } await sleep(100); }
     console.error('did not start: ' + readFileSync(join(session, 'daemon.log'), 'utf8').slice(0, 400));
     process.exit(1);
   }

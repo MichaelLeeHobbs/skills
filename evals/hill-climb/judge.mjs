@@ -36,7 +36,7 @@ function lay(bundle, to, evidence) {
   return stills;
 }
 
-const aboutWalk = `The stills named "after", and the phone sheets, were taken as a first-time user finished each goal. The walk notes come from that user, who was told what they wanted and not where to find it, and from a log of every action. One walk is one person's path: small differences in counts are luck. A goal missed, a dead end, an input that refused a natural value or a result the user misread is evidence. Names and sample data may differ between versions, which says nothing about quality.`;
+const aboutWalk = `The stills named "after", and the phone sheets, were taken as a first-time user finished each goal. The walk notes come from that user, who was told what they wanted and not where to find it, and from a log of every action. One walk is one person's path: small differences in counts are luck. When a screen was walked more than once at one size, each walk is a different person: a problem every walk hit is evidence, and one that a single walk hit may be that walker's luck. A goal missed, a dead end, an input that refused a natural value or a result the user misread is evidence. Names and sample data may differ between versions, which says nothing about quality.`;
 
 export function pairPrompt(brief, sides, evidence) {
   const list = (k) => sides[k].stills.map((s) => `${k}/${s}`).join(', ');
@@ -111,10 +111,16 @@ async function retry(make, parse) {
   return null;
 }
 
+export const walkCount = (bundle) => (readFileSync(join(bundle, 'walk.md'), 'utf8').match(/^## .+ walk$/gm) ?? []).length;
+
 export async function pair(b1, b2, o) {
   const brief = readFileSync(o.task, 'utf8');
   const evidence = o.evidence ?? 'full';
   const bundles = { 1: resolve(b1), 2: resolve(b2) };
+  if (evidence === 'full') {
+    const [n1, n2] = [bundles[1], bundles[2]].map(walkCount);
+    if (n1 !== n2) throw new Error(`the bundles were walked a different number of times (${n1} and ${n2}): walk both with the same --repeat, or one gets more chances to hit a snag`);
+  }
   const jobs = (o.models?.split(',') ?? PANEL).flatMap((model) => [1, 2].map((first) => async () => {
     const cwd = runFolder('judge');
     const order = { A: first, B: 3 - first };

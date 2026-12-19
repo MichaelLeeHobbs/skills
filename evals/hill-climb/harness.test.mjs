@@ -8,8 +8,8 @@ import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ARMS, CLIMB_PERMISSIONS, applyEdits, buildSkill, climb, finished, layOut } from './climb.mjs';
-import { features, noiseFloor, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
-import { describe as describeWalk, summarise } from './walk.mjs';
+import { features, noiseFloor, pair, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
+import { describe as describeWalk, summarise, walk } from './walk.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(p, 'utf8');
@@ -352,6 +352,14 @@ describe('harness errors say what is wrong and leave nothing behind', () => {
   });
   const leftovers = (name) => readdirSync(tmpdir()).filter((f) => f.startsWith(`hc-eval-climb-${name}-`));
 
+  test('a pair walked a different number of times is refused before any judge runs', async () => {
+    const twice = join(dir, 'twice');
+    mkdirSync(join(twice, 'stills'), { recursive: true });
+    writeFileSync(join(twice, 'walk.md'), '## desktop 1 walk\n\n## desktop 2 walk\n');
+    writeFileSync(join(bundle, 'walk.md'), '## desktop walk\n');
+    await assert.rejects(pair(bundle, twice, { task: join(dir, 'brief.md') }), /different number of times \(1 and 2\)/);
+  });
+
   test('a features judgement of a bundle with no screen text names the bundle and the files it wanted', async () => {
     await assert.rejects(features(bundle, { task: join(dir, 'brief.md') }), (e) => e.message.includes(bundle) && /desktop-start\.txt/.test(e.message) && /phone-start\.txt/.test(e.message));
   });
@@ -409,6 +417,28 @@ test('a walk is counted from the log, with the user claim and the check kept apa
   const forJudges = describeWalk('desktop', s);
   assert.match(forJudges, /^- two \(y\) .*User said: done \| 41$/m);
   assert.doesNotMatch(forJudges, /expected value|not found/i);
+});
+
+test('a repeated walk numbers each walk and keeps its notes apart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-repeat-')), bin = process.env.CLAUDE_BIN, out = join(dir, 'bundle');
+  process.env.CLAUDE_BIN = join(dir, 'no-such-agent');
+  try {
+    writeFileSync(join(dir, 'p.html'), '<!doctype html><title>t</title><button>Go</button>');
+    await walk({ screen: join(dir, 'p.html'), out, only: 'desktop', repeat: 2, task: { who: 'Someone.', goals: [{ id: 'one', say: 'Press Go.' }] } });
+    const md = readFileSync(join(out, 'walk.md'), 'utf8');
+    assert.match(md, /^## desktop 1 walk$/m);
+    assert.match(md, /^## desktop 2 walk$/m);
+    assert.ok(existsSync(join(out, 'desktop-report.txt')) && existsSync(join(out, 'desktop-2-report.txt')));
+    assert.deepEqual(readdirSync(join(out, 'stills')).sort(), ['desktop-start-full.png', 'desktop-start.png']);
+  } finally {
+    if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
+    dropTemp(dir);
+  }
+});
+
+test('a walk refuses a repeat that is not a whole number of at least one', () => {
+  const r = spawnSync(process.execPath, [join(here, 'walk.mjs'), 'p.html', '--task', 'w.json', '--out', 'b', '--repeat', '0'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
 });
 
 test('a climb whose spend is unknown is never carried on', async () => {

@@ -165,3 +165,16 @@ reported bug becomes a fixture, and every future generated implementation inheri
 - A new group folder under `skills/` needs its own entry in `.claude-plugin/marketplace.json`, named
   `mlh-<group>` so it cannot clash with a same-named plugin from another source, or Claude Code plugin
   users never see it. Run `claude plugin validate .` if you have Claude Code; it must pass.
+
+## Factory profile
+
+The repo has no CI, so the tests above, run on the PR's head, are the gate.
+
+```
+tracker: github-issues
+host: github MichaelLeeHobbs/skills
+ci wait: none
+verify: node --test "skills/**/*.test.mjs" and node --test "evals/**/*.test.mjs"
+seed data: none
+benches: none
+```

@@ -1,7 +1,7 @@
 // node --test evals/hill-climb/harness.test.mjs      No model calls. Needs Chrome or Edge, and fails without one.
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -379,6 +379,33 @@ describe('harness errors say what is wrong and leave nothing behind', () => {
     assert.doesNotMatch(r.stdout + r.stderr, /NaN/);
     assert.match(r.stdout, /void: all 2 runs/);
     assert.equal(JSON.parse(read(join(dir, 'score.json'))).mean, null);
+  });
+});
+
+describe('a run folder is named by its long path, whatever temp is called', () => {
+  const runFolderWith = (temp) => execFileSync(process.execPath, ['--input-type=module', '-e',
+    `import { runFolder } from ${JSON.stringify(pathToFileURL(join(here, 'lib.mjs')).href)}; process.stdout.write(runFolder('alias'));`],
+  { encoding: 'utf8', env: { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp } });
+  const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'hc-alias-')));
+  after(() => dropTemp(base));
+
+  test('temp reached through a link', () => {
+    const real = join(base, 'real'), alias = join(base, 'alias');
+    mkdirSync(real);
+    symlinkSync(real, alias, 'junction');
+    const got = runFolderWith(alias);
+    dropTemp(got);
+    assert.equal(dirname(got), real);
+  });
+
+  // A real 8.3 name exists only where the volume generates them, so this case runs where it can be made.
+  const long = realpathSync.native(tmpdir());
+  const short = process.platform === 'win32'
+    ? execFileSync('cmd.exe', ['/d', '/c', `for %I in ("${long}") do @echo %~sI`], { encoding: 'utf8', windowsVerbatimArguments: true }).trim() : long;
+  test('temp given as a Windows short name', { skip: short.includes('~') ? false : 'this volume makes no 8.3 names' }, () => {
+    const got = runFolderWith(short);
+    dropTemp(got);
+    assert.equal(dirname(got), long);
   });
 });
 

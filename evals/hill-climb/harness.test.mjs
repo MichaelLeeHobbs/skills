@@ -402,7 +402,8 @@ describe('a run folder is named by its long path, whatever temp is called', () =
   const long = realpathSync.native(tmpdir());
   const short = process.platform === 'win32'
     ? execFileSync('cmd.exe', ['/d', '/c', `for %I in ("${long}") do @echo %~sI`], { encoding: 'utf8', windowsVerbatimArguments: true }).trim() : long;
-  test('temp given as a Windows short name', { skip: short.includes('~') ? false : 'this volume makes no 8.3 names' }, () => {
+  const skip = process.platform !== 'win32' ? 'Windows only' : short === long ? 'this volume makes no 8.3 names' : false;
+  test('temp given as a Windows short name', { skip }, () => {
     const got = runFolderWith(short);
     dropTemp(got);
     assert.equal(dirname(got), long);

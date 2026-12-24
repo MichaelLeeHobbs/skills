@@ -69,7 +69,7 @@ node evals/hill-climb/judge.mjs features bundles/a --task evals/hill-climb/tasks
 node --test evals/hill-climb/harness.test.mjs
 ```
 
-The model names default to aliases, which move to a newer model over time. To compare runs, pin full ids: `--model` on `climb.mjs`, `walk.mjs` and `judge.mjs`, and `ANTHROPIC_DEFAULT_OPUS_MODEL` and `ANTHROPIC_DEFAULT_SONNET_MODEL` in the environment for the agents a climb starts by alias. Each ledger row lists the models a run really used.
+The model names default to aliases, which move to a newer model over time. To compare runs, pin full ids: `--model` on `climb.mjs`, `walk.mjs` and `judge.mjs score` or `features`, `--models <id>,<id>` on `judge.mjs pair`, and `ANTHROPIC_DEFAULT_OPUS_MODEL` and `ANTHROPIC_DEFAULT_SONNET_MODEL` in the environment for the agents a climb starts by alias. A climb that is carried on keeps its model. Each ledger row lists the models a run really used.
 
 Add `--ledger costs.jsonl` to any of them to record what each call cost. Keep bundles and results out of the repository.
 

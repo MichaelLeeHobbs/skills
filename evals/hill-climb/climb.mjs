@@ -146,6 +146,8 @@ export async function climb(o) {
     if (finished(before.text)) throw new Error(`${o.name} already finished`);
     // A killed run reports no session and no cost: carrying it on would start a second climb on a fresh budget.
     if (!before.session || before.costUnknown) throw new Error(`${o.name} cannot be carried on (stop: ${before.stop}): a step was killed, so its spend is unknown`);
+    if (o.model && before.model && o.model !== before.model) throw new Error(`${o.name} ran on ${before.model}: it cannot be carried on with ${o.model}`);
+    o = { ...o, model: before.model };
     cwd = before.ranIn;
     if (existsSync(cwd)) throw new Error(`${cwd} is still there: is the climb running?`);
     try { cpSync(out, cwd, { recursive: true, filter: (p) => !['result.json', 'transcripts'].some((n) => p === join(out, n)) }); } catch (e) { dropFolder(cwd); throw e; }

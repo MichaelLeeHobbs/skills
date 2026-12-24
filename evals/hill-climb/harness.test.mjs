@@ -484,6 +484,23 @@ test('a climb whose spend is unknown is never carried on', async () => {
   }
 });
 
+test('a climb runs on the model it was given, and a carried-on one keeps it', async () => {
+  const bin = process.env.CLAUDE_BIN, dir = mkdtempSync(join(tmpdir(), 'hc-model-')), out = join(dir, 'out'), ledger = join(dir, 'ledger.jsonl');
+  process.env.CLAUDE_BIN = join(dir, 'no-such-agent');
+  try {
+    const o = { out, ledger, task: 'payback', arm: 'baseline', budget: 14, rounds: 10 };
+    await climb({ ...o, name: `m${process.pid}`, model: 'full-id-1' });
+    mkdirSync(join(out, 'early'));
+    writeFileSync(join(out, 'early/result.json'), JSON.stringify({ model: 'full-id-2', session: 's1', cost: 1, seconds: 1, denied: 0, text: '', ranIn: join(dir, 'gone') }));
+    await assert.rejects(climb({ ...o, name: 'early', model: 'full-id-3', 'carry-on': true }), /ran on full-id-2/);
+    await climb({ ...o, name: 'early', 'carry-on': true });
+    assert.deepEqual(read(ledger).trim().split('\n').map((l) => JSON.parse(l).model), ['full-id-1', 'full-id-2']);
+  } finally {
+    if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const reply = (w) => `look: A | neat\nflow: B | short\nfields: B | right\nfeatures: A | enough\noverall: fine\nWINNER: ${w}\nMARGIN: clear`;
 
 test('a win carries its size without losing the vote, and a win of no stated size is void', () => {

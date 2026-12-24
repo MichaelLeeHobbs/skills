@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ARMS, CLIMB_PERMISSIONS, applyEdits, buildSkill, climb, finished, layOut } from './climb.mjs';
+import { ARMS, CLIMB_PERMISSIONS, applyEdits, buildSkill, climb, climbPrompt, finished, layOut, partsOf } from './climb.mjs';
 import { features, noiseFloor, pair, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
 import { describe as describeWalk, summarise, walk } from './walk.mjs';
 
@@ -597,6 +597,30 @@ describe('running a climb', () => {
       assert.ok(!files.includes('research.md'), arm);
       for (const [, f] of text.matchAll(/\]\(reference\/([\w-]+\.md)\)/g)) assert.ok(files.includes(f), `${arm} links to ${f}`);
     }
+  });
+
+  test('the combined arm holds every change of both its parts, their files and the references', () => {
+    const { text, files } = skill('diverge-pairwise');
+    for (const part of ['diverge', 'pairwise']) {
+      const edits = JSON.parse(read(join(here, 'arms', part, 'edits.json')));
+      assert.ok(edits.length > 0);
+      for (const e of edits) assert.ok(text.includes(e.replace.join('\n')), `${part}: ${e.replace[0]}`);
+    }
+    assert.deepEqual(files, [...new Set([...skill('diverge').files, ...skill('pairwise').files])].sort());
+
+    const refs = join(dir, 'refs'), cwd = join(dir, 'run-combined');
+    mkdirSync(refs); mkdirSync(cwd);
+    writeFileSync(join(refs, 'one.png'), 'x');
+    assert.throws(() => layOut(join(dir, 'run-combined'), { task: 'payback', arm: 'diverge-pairwise', rounds: 10 }), /--refs/);
+    rmSync(cwd, { recursive: true });
+    mkdirSync(cwd);
+    layOut(cwd, { task: 'payback', arm: 'diverge-pairwise', rounds: 10, refs });
+    assert.deepEqual(readdirSync(join(cwd, 'refs')), ['one.png']);
+    assert.equal(climbPrompt({ arm: 'diverge-pairwise', rounds: 10 }), climbPrompt({ arm: 'pairwise', rounds: 10 }));
+  });
+
+  test('every arm is built from folders that exist', () => {
+    for (const arm of ARMS) for (const part of partsOf(arm)) assert.ok(readdirSync(join(here, 'arms')).includes(part), `${arm}: ${part}`);
   });
 
   test('an edit that no longer fits the skill stops the run', () => {

@@ -8,8 +8,9 @@ import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ARMS, CLIMB_PERMISSIONS, applyEdits, buildSkill, climb, climbPrompt, finished, layOut, partsOf } from './climb.mjs';
-import { features, noiseFloor, pair, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
-import { describe as describeWalk, summarise, walk } from './walk.mjs';
+import { stopOf } from './lib.mjs';
+import { features, noiseFloor, pair, parseFeatures, parsePair, parseScore, pickStills, verdict, walkCount } from './judge.mjs';
+import { describe as describeWalk, exitCode, summarise, walk } from './walk.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(p, 'utf8');
@@ -462,6 +463,52 @@ test('a repeated walk numbers each walk and keeps its notes apart', async () => 
     if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
     dropTemp(dir);
   }
+});
+
+test('the tablet walk is taken once, at its own size, and kept from the judges', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-tablet-')), bin = process.env.CLAUDE_BIN, out = join(dir, 'bundle');
+  process.env.CLAUDE_BIN = join(dir, 'no-such-agent');
+  try {
+    writeFileSync(join(dir, 'p.html'), '<!doctype html><title>t</title><button>Go</button>');
+    const ledger = join(dir, 'ledger.jsonl'), o = { screen: join(dir, 'p.html'), out, repeat: 2, ledger, task: { who: 'Someone.', goals: [{ id: 'one', say: 'Press Go.' }] } };
+    const { done, beside } = await walk(o);
+    assert.deepEqual([Object.keys(done).sort(), Object.keys(beside)], [['desktop 1', 'desktop 2', 'phone 1', 'phone 2'], ['tablet']]);
+    const paid = readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l).label);
+    assert.equal(paid.length, 5);
+    assert.match(paid.at(-1), /tablet$/);
+    assert.equal(walkCount(out), 4);
+    assert.doesNotMatch(readFileSync(join(out, 'walk.md'), 'utf8') + readFileSync(join(out, 'walk.json'), 'utf8'), /tablet/);
+    assert.ok(!readdirSync(join(out, 'stills')).some((n) => n.includes('tablet')));
+    assert.match(readFileSync(join(out, 'tablet.md'), 'utf8'), /^This walk did not finish \(exit -1\)[^]*^## tablet walk$/m);
+    assert.match(readFileSync(join(out, 'tablet-start.txt'), 'utf8'), /Go/);
+    const png = readFileSync(join(out, 'tablet/tablet-start.png'));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [820, 1180]);
+
+    const before = readFileSync(join(out, 'walk.md'), 'utf8');
+    const failed = await walk({ ...o, only: 'tablet', task: { ...o.task, sizes: { tablet: 'wide' } } });
+    assert.match(failed.beside.tablet.ended, /^failed: tablet: the screen did not open/);
+    assert.match(readFileSync(join(out, 'tablet.md'), 'utf8'), /^This walk did not finish \(failed: /);
+    assert.ok(!existsSync(join(out, 'tablet-start.txt')), 'an earlier tablet walk is not left to be read as this one');
+    assert.equal(readFileSync(join(out, 'walk.md'), 'utf8'), before);
+  } finally {
+    if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
+    dropTemp(dir);
+  }
+});
+
+test('a failed tablet walk does not fail the run, a failed laptop or phone walk does', () => {
+  const ok = { ended: 'success' }, bad = { ended: 'timeout' };
+  assert.equal(exitCode({ done: { desktop: ok, phone: ok }, beside: { tablet: bad } }), 0);
+  assert.equal(exitCode({ done: { desktop: ok, phone: bad }, beside: { tablet: ok } }), 1);
+  assert.equal(exitCode({ done: {}, beside: { tablet: bad } }), 1);
+});
+
+test('a reply that carries an error is not a success', () => {
+  assert.equal(stopOf({ subtype: 'success', is_error: true }, {}), 'error');
+  assert.equal(stopOf({ subtype: 'success', is_error: false }, {}), 'success');
+  assert.equal(stopOf({ subtype: 'error_max_budget_usd', is_error: true }, {}), 'error_max_budget_usd');
+  assert.equal(stopOf(null, { timedOut: true }), 'timeout');
+  assert.equal(stopOf(null, { code: 3 }), 'exit 3');
 });
 
 test('a walk refuses a repeat that is not a whole number of at least one', () => {

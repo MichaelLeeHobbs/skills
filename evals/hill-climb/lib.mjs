@@ -36,6 +36,12 @@ export function exec(cmd, args, { cwd, input, env, timeoutMs = 20 * 60 * 1000 } 
   });
 }
 
+// The CLI can report a refused request, such as a usage limit, as subtype "success" with is_error set.
+export const stopOf = (result, { timedOut, code }) => {
+  if (!result) return timedOut ? 'timeout' : `exit ${code}`;
+  return result.is_error && result.subtype === 'success' ? 'error' : result.subtype;
+};
+
 // One headless call. A resumed session reports its cost since the start, so pass what is already paid for.
 // Every call appends its cost to the ledger, failed ones included.
 export async function ask({ model, prompt, cwd, tools = ['Read'], deny = [], settings, budget, label, ledger, mode, timeoutMs, resume, paid = 0 }) {
@@ -48,7 +54,7 @@ export async function ask({ model, prompt, cwd, tools = ['Read'], deny = [], set
   } });
   let result = null;
   try { result = JSON.parse(r.out); } catch { /* reported below */ }
-  const row = { label, model, cost: result ? result.total_cost_usd - paid : null, seconds: Math.round((Date.now() - started) / 1000), turns: result?.num_turns, stop: result?.subtype ?? (r.timedOut ? 'timeout' : `exit ${r.code}`), models: Object.keys(result?.modelUsage ?? {}), denied: result?.permission_denials?.length ?? 0, session: result?.session_id };
+  const row = { label, model, cost: result ? result.total_cost_usd - paid : null, seconds: Math.round((Date.now() - started) / 1000), turns: result?.num_turns, stop: stopOf(result, r), models: Object.keys(result?.modelUsage ?? {}), denied: result?.permission_denials?.length ?? 0, session: result?.session_id };
   if (ledger) { mkdirSync(dirname(resolve(ledger)), { recursive: true }); appendFileSync(ledger, JSON.stringify(row) + '\n'); }
   return { text: result?.result ?? '', row, raw: result, error: result ? null : (r.err || r.out).slice(0, 400) };
 }

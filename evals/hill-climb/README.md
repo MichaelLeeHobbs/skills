@@ -9,7 +9,7 @@ It answers two questions stills cannot: what it is like to use a screen, and whe
 | File | What it does |
 |---|---|
 | `drive.mjs` | Opens a screen in headless Chrome and works it like a person: look, click, type, drag, scroll. Logs every action, and marks the ones that did nothing or that a field refused. Can open a copy of a signed-in browser profile, for a screen behind a sign-in. Network off unless asked: every request goes to a proxy that refuses it, IP addresses and loopback included, except the screen's own local address. A climb's copy has no network flag, opens only files inside the climb's own folder, and serves them from that folder over a local server, so a page cannot load or go to a file outside it. |
-| `walk.mjs` | Sends a first-time user through a task on a laptop and on a phone, and writes an evidence bundle: stills, the action log, counts and the user's own account. |
+| `walk.mjs` | Sends a first-time user through a task on a laptop and on a phone, and writes an evidence bundle: stills, the action log, counts and the user's own account. One more walk, on a tablet, is written beside the bundle's evidence, where no judge sees it. |
 | `judge.mjs` | Blind judges over those bundles. `pair` compares two versions, `score` applies the frozen rubric and measures its noise, `features` weighs each feature against the needs in the brief. |
 | `climb.mjs` | Runs one climb: a fresh agent follows one version of the skill on one task, in an empty folder with no network. |
 | `arms/<name>/` | What each version changes: `edits.json` against the current `SKILL.md`, plus any extra reference file. `baseline` is the skill as it is. `diverge-pairwise` applies both folders' changes and has none of its own. |
@@ -28,7 +28,7 @@ Needs Node 22 or later, Chrome or Edge, and the `claude` command signed in. No p
 | `payback` | When does a computer pay for itself against a hosted AI model | phase 1 climb |
 | `speed` | Feel how fast a model answers on a computer, two side by side | phase 1 climb |
 | `retire` | Which countries would these savings last in | phase 1 climb |
-| `poster` | Make and print a seasonal produce poster | held out: no climb until a change has passed the screen step |
+| `poster` | Make and print a seasonal produce poster | held out: climbed only in a confirm step, by the baseline and the arms that passed the screen step |
 | `transfer` | Send money abroad in steps: amount, payment, recipient details, review | phase 2 climb: tool, form |
 | `stockroom` | A parts list worked as a table: filter, sort, edit in place, change many, undo | phase 2 climb: tool, data table |
 | `rota` | Plan a week of classes on a calendar by dragging, with clashes shown | phase 2 climb: tool, drag |
@@ -75,7 +75,8 @@ Add `--ledger costs.jsonl` to any of them to record what each call cost. Keep bu
 
 ## How to read the results
 
-- **A walk is one person's path.** The walker is a model and takes a slightly different path each time. A missed goal, a dead end or a refused value is evidence. Two clicks more or less is luck. `walk.mjs --repeat <n>` walks each size n times with separate walkers and gives the judges every walk, so a snag only one walk hit reads as luck. The stills and the screen text come from the first walk. Walk everything you compare with the same `--repeat`: a pair walked a different number of times is refused, and rubric scores from different repeats do not compare.
+- **A walk is one person's path.** The walker is a model and takes a slightly different path each time. A missed goal, a dead end or a refused value is evidence. Two clicks more or less is luck. `walk.mjs --repeat <n>` walks the laptop and the phone n times each with separate walkers and gives the judges every walk, so a snag only one walk hit reads as luck. The stills and the screen text come from the first walk. Walk everything you compare with the same `--repeat`: a pair walked a different number of times is refused, and rubric scores from different repeats do not compare.
+- **The tablet walk is reported beside the score, never in it.** The rubric is frozen and speaks of two sizes, laptop and phone, so a third size in the evidence would change what a score means. Every screen gets one tablet walk, whatever `--repeat` says. A tablet walk that did not finish says so at the top of `tablet.md`: leave it out, or run it again with `--only tablet`. Compare arms on the rest by counting over all their screens: goals reached, dead ends, and controls that `desktop-start.txt` and `phone-start.txt` list and `tablet-start.txt` does not. A climb is not told about this size.
 - **The log and the user are kept apart.** Counts marked "log" come from the page. Moments marked "user" are the walker's own words. The walk's result also lists, per goal, any `expect` pattern from `walk.json` the page text did not match. That list never reaches the judges: a screen may say the right thing in words the pattern does not know, so check it by hand before you rely on it.
 - **Practice goals and scoring goals are kept apart.** A climb may fix whatever its own judge complains about. It counts as better only when the gain holds on goals that it never saw.
 - **A pair verdict counts only when it is stable.** Two models judge in both orders. A model that changes its pick with the order counts as split, and the panel agrees only when both models are stable and pick the same version.

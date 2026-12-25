@@ -119,22 +119,28 @@ export const CLIMB_PERMISSIONS = {
   settings: { permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true } },
 };
 
-const step = (cwd, o, prompt, resume, paid) => ask({
-  model: o.model ?? 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
+// One limit for the whole run, carried-on steps included. A climb that reaches it keeps its files but loses its cost, and
+// can't be carried on, so it sits well past the longest one seen (100 minutes). It leaves an hour for the walks and
+// scores on a machine that ends a job after four.
+const CLIMB_MINUTES = 180;
+
+const step = (cwd, o, prompt, resume, paid, timeoutMs) => ask({
+  model: o.model ?? 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs,
   ...CLIMB_PERMISSIONS,
   budget: Math.round((o.budget - paid) * 100) / 100, label: `climb ${o.name}`, ledger: o.ledger,
 });
 
 async function work(cwd, o, before) {
   const total = { cost: before?.cost ?? 0, seconds: before?.seconds ?? 0, denied: before?.denied ?? 0, carriedOn: before?.carriedOn ?? 0, costUnknown: before?.costUnknown ?? false };
+  const end = Date.now() + CLIMB_MINUTES * 60 * 1000;
   let session = before?.session, r;
   do {
     if (session) total.carriedOn++;
-    r = await step(cwd, o, session ? CARRY_ON : readFileSync(join(cwd, 'prompt.txt'), 'utf8'), session, total.cost);
+    r = await step(cwd, o, session ? CARRY_ON : readFileSync(join(cwd, 'prompt.txt'), 'utf8'), session, total.cost, end - Date.now());
     if (r.row.cost == null) total.costUnknown = true;
     total.cost += r.row.cost ?? 0; total.seconds += r.row.seconds; total.denied += r.row.denied;
     session = r.row.session ?? session;
-  } while (r.row.stop === 'success' && !finished(r.text) && total.carriedOn < 3 && o.budget - total.cost > 1);
+  } while (r.row.stop === 'success' && !finished(r.text) && total.carriedOn < 3 && o.budget - total.cost > 1 && end - Date.now() > 60 * 1000);
   return { ...r, row: { ...r.row, ...total, session } };
 }
 

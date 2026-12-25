@@ -189,24 +189,25 @@ export async function walk(o) {
   if (scored.length) rmSync(at('stills'), { recursive: true, force: true });
   for (const w of beside) for (const f of [w, `${w}.json`, `${w}.md`, `${w}-start.txt`, `${w}-actions.jsonl`, `${w}-report.txt`]) rmSync(at(f), { recursive: true, force: true });
   const repeat = Number(o.repeat ?? 1);
-  const runs = [
-    ...scored.flatMap((w) => Array.from({ length: repeat }, (_, i) => () => walkOnce(w, o, i + 1))),
-    ...beside.map((w) => () => walkOnce(w, o).catch((e) => [w, { ended: `failed: ${e.message}` }])),
-  ];
-  const all = Object.fromEntries(await pool(runs, o.width ?? 2));
-  const done = Object.fromEntries(Object.entries(all).filter(([w]) => !beside.includes(w)));
+  const done = Object.fromEntries(await pool(scored.flatMap((w) => Array.from({ length: repeat }, (_, i) => () => walkOnce(w, o, i + 1))), o.width ?? 2));
+  // Written before the tablet walk starts, so that a run ended during it can still be scored.
   if (scored.length) {
     await sheets(resolve(o.out), o.task.goals.map((g) => g.id));
     writeFileSync(at('walk.json'), JSON.stringify(done, null, 2) + '\n');
     writeFileSync(at('walk.md'), Object.keys(done).map((w) => describe(w, done[w])).join('\n'));
   }
   mkdirSync(resolve(o.out), { recursive: true });
+  const extra = {};
   for (const w of beside) {
-    writeFileSync(at(`${w}.json`), JSON.stringify(all[w], null, 2) + '\n');
-    writeFileSync(at(`${w}.md`), all[w].counts ? describe(w, all[w]) : `## ${w} walk\n\nThis walk ${all[w].ended}\n`);
+    const [, s] = await walkOnce(w, o).catch((e) => [w, { ended: `failed: ${e.message}` }]);
+    extra[w] = s;
+    writeFileSync(at(`${w}.json`), JSON.stringify(s, null, 2) + '\n');
+    writeFileSync(at(`${w}.md`), (s.ended === 'success' ? '' : `This walk did not finish (${s.ended}): it says nothing about the screen.\n\n`) + (s.counts ? describe(w, s) : ''));
   }
-  return { done, beside: Object.fromEntries(beside.map((w) => [w, all[w]])) };
+  return { done, beside: extra };
 }
+
+export const exitCode = ({ done, beside }) => (Object.values(Object.keys(done).length ? done : beside).every((s) => s.ended === 'success') ? 0 : 1);
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const f = parseFlags(process.argv.slice(2), ['net', 'json']);
@@ -215,5 +216,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { done, beside } = await walk({ ...f, screen, task: JSON.parse(readFileSync(f.task, 'utf8')), label: f.label ?? f.out });
   console.log(f.json ? JSON.stringify({ ...done, ...beside }) : [...(Object.keys(done).length ? ['walk'] : []), ...Object.keys(beside)].map((n) => readFileSync(join(resolve(f.out), `${n}.md`), 'utf8')).join('\n'));
   for (const [w, s] of Object.entries(beside)) if (s.ended !== 'success') console.error(`${w}: the walk beside the score did not finish (${s.ended})`);
-  process.exit(Object.values(Object.keys(done).length ? done : beside).every((s) => s.ended === 'success') ? 0 : 1);
+  process.exit(exitCode({ done, beside }));
 }

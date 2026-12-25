@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ARMS, CLIMB_PERMISSIONS, applyEdits, buildSkill, climb, climbPrompt, finished, layOut, partsOf } from './climb.mjs';
-import { features, noiseFloor, pair, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
+import { features, noiseFloor, pair, parseFeatures, parsePair, parseScore, pickStills, verdict, walkCount } from './judge.mjs';
 import { describe as describeWalk, summarise, walk } from './walk.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -458,6 +458,34 @@ test('a repeated walk numbers each walk and keeps its notes apart', async () => 
     assert.match(md, /^## desktop 2 walk$/m);
     assert.ok(existsSync(join(out, 'desktop-report.txt')) && existsSync(join(out, 'desktop-2-report.txt')));
     assert.deepEqual(readdirSync(join(out, 'stills')).sort(), ['desktop-start-full.png', 'desktop-start.png']);
+  } finally {
+    if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
+    dropTemp(dir);
+  }
+});
+
+test('the tablet walk is taken once, at its own size, and kept from the judges', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-tablet-')), bin = process.env.CLAUDE_BIN, out = join(dir, 'bundle');
+  process.env.CLAUDE_BIN = join(dir, 'no-such-agent');
+  try {
+    writeFileSync(join(dir, 'p.html'), '<!doctype html><title>t</title><button>Go</button>');
+    const o = { screen: join(dir, 'p.html'), out, repeat: 2, task: { who: 'Someone.', goals: [{ id: 'one', say: 'Press Go.' }] } };
+    const { done, beside } = await walk(o);
+    assert.deepEqual([Object.keys(done).sort(), Object.keys(beside)], [['desktop 1', 'desktop 2', 'phone 1', 'phone 2'], ['tablet']]);
+    assert.equal(walkCount(out), 4);
+    assert.doesNotMatch(readFileSync(join(out, 'walk.md'), 'utf8') + readFileSync(join(out, 'walk.json'), 'utf8'), /tablet/);
+    assert.ok(!readdirSync(join(out, 'stills')).some((n) => n.includes('tablet')));
+    assert.match(readFileSync(join(out, 'tablet.md'), 'utf8'), /^## tablet walk$/m);
+    assert.match(readFileSync(join(out, 'tablet-start.txt'), 'utf8'), /Go/);
+    const png = readFileSync(join(out, 'tablet/tablet-start.png'));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [820, 1180]);
+
+    const before = readFileSync(join(out, 'walk.md'), 'utf8');
+    const failed = await walk({ ...o, only: 'tablet', task: { ...o.task, sizes: { tablet: 'wide' } } });
+    assert.match(failed.beside.tablet.ended, /^failed: tablet: the screen did not open/);
+    assert.match(readFileSync(join(out, 'tablet.md'), 'utf8'), /This walk failed/);
+    assert.ok(!existsSync(join(out, 'tablet-start.txt')), 'an earlier tablet walk is not left to be read as this one');
+    assert.equal(readFileSync(join(out, 'walk.md'), 'utf8'), before);
   } finally {
     if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
     dropTemp(dir);

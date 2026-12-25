@@ -119,8 +119,11 @@ export const CLIMB_PERMISSIONS = {
   settings: { permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true } },
 };
 
+// A killed climb loses its work and its cost record, so this sits well past the longest one seen (100 minutes).
+const CLIMB_MINUTES = 200;
+
 const step = (cwd, o, prompt, resume, paid) => ask({
-  model: o.model ?? 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
+  model: o.model ?? 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: CLIMB_MINUTES * 60 * 1000,
   ...CLIMB_PERMISSIONS,
   budget: Math.round((o.budget - paid) * 100) / 100, label: `climb ${o.name}`, ledger: o.ledger,
 });

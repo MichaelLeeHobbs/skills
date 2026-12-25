@@ -1,4 +1,4 @@
-# Season poster screen (held out)
+# Season poster screen
 
 **What it is.** One screen for making and printing a wall poster that shows when fruit and vegetables are in season near you.
 

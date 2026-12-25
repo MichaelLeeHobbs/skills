@@ -1,11 +1,15 @@
 // Walks a first-time user through a screen and writes the evidence bundle the judges read.
 //
 //   node walk.mjs <screen: file, folder or url> --task <walk.json> --out <bundle folder>
-//                 [--model sonnet] [--only desktop|phone] [--repeat <n>] [--net] [--init <file.js>] [--profile <dir>] [--ledger <file.jsonl>] [--json]
+//                 [--model sonnet] [--only desktop|phone|tablet] [--repeat <n>] [--net] [--init <file.js>] [--profile <dir>] [--ledger <file.jsonl>] [--json]
 //
 // The walker is told what it wants, never which control gives it. It sees screenshots and a list of what is on
 // screen, not the source. --profile walks a screen behind a sign-in, from a profile signed in with drive.mjs signin.
-// Exit 0 when every walk ran to its end, 1 when one did not, 2 on a usage error.
+// The tablet walk is reported beside the score: it goes to tablet.json, tablet.md and tablet/, which no judge is given,
+// and --repeat leaves it at one.
+// Exit 0 when every laptop and phone walk ran to its end, 1 when one did not, 2 on a usage error. A tablet walk that
+// failed is printed and written to tablet.json, and changes the exit code only under --only tablet: it must not cost a
+// screen its score.
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -13,11 +17,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ask, dropFolder, exec, parseFlags, pool, runFolder } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const WAYS = { desktop: { size: '1280x800', args: [] }, phone: { size: '390x844', args: ['--phone'] } };
+const WAYS = { desktop: { size: '1280x800', args: [] }, phone: { size: '390x844', args: ['--phone'] }, tablet: { size: '820x1180', args: ['--phone'], beside: true } };
 const sizeOf = (way, task) => task.sizes?.[way] ?? WAYS[way].size;
 const MAX_ACTIONS = 70;
 
-const walkerPrompt = (task, way) => `You are trying out a screen you have never seen, on a ${way === 'phone' ? 'phone' : 'laptop'}. ${task.who}
+const walkerPrompt = (task, way) => `You are trying out a screen you have never seen, on a ${way === 'desktop' ? 'laptop' : way}. ${task.who}
 
 You use the screen through one tool. Each command prints where its screenshot is, the text on screen and the controls on screen, each with a number in brackets. Open the screenshot with Read whenever a person would need to look: at the start, after anything big changes, and when the text does not make sense on its own.
 
@@ -143,8 +147,8 @@ async function walkOnce(way, o, n = 1) {
   copyFileSync(join(here, 'drive.mjs'), join(cwd, 'tools/drive.mjs'));
   const drive = (...a) => exec(process.execPath, ['tools/drive.mjs', ...a], { cwd, timeoutMs: 120000 });
   const open = () => drive('open', o.screen, '--session', join(cwd, 'session'), '--size', sizeOf(way, o.task), ...WAYS[way].args, ...(o.net ? ['--net'] : []), ...(o.init ? ['--init', resolve(o.init)] : []), ...(o.profile ? ['--profile', resolve(o.profile)] : []));
-  const bundle = resolve(o.out);
-  mkdirSync(join(bundle, 'stills'), { recursive: true });
+  const bundle = resolve(o.out), stills = join(bundle, WAYS[way].beside ? way : 'stills');
+  mkdirSync(stills, { recursive: true });
   const opened = await open();
   if (opened.code !== 0) { dropFolder(cwd); throw new Error(`${way}: the screen did not open: ${opened.err}`); }
   try {
@@ -157,7 +161,7 @@ async function walkOnce(way, o, n = 1) {
       const controls = (await drive('look')).out.split('controls on screen:\n')[1] ?? '';
       await drive('size', sizeOf(way, o.task), ...WAYS[way].args);
       writeFileSync(join(bundle, `${way}-start.txt`), `${text}\n\n[controls]\n${controls}`);
-      for (const s of [`${way}-start`, full]) copyFileSync(join(cwd, 'session/shots', s + '.png'), join(bundle, 'stills', s + '.png'));
+      for (const s of [`${way}-start`, full]) copyFileSync(join(cwd, 'session/shots', s + '.png'), join(stills, s + '.png'));
     }
 
     const r = await ask({ model: o.model ?? 'sonnet', prompt: walkerPrompt(o.task, way), cwd, tools: ['Bash(node tools/drive.mjs *)', 'Read'], deny: ['Read(./session/*.json)', 'Read(./session/*.jsonl)', 'Read(./tools/**)', 'Agent', 'Write', 'Edit', 'Glob', 'Grep'], budget: o.budget ?? 2, label: `walk ${o.label ?? ''} ${name}`.replace(/\s+/g, ' '), ledger: o.ledger });
@@ -168,11 +172,11 @@ async function walkOnce(way, o, n = 1) {
     s.cost = r.row.cost;
     for (const g of s.goals) {
       const from = join(cwd, 'session/shots', `step-${g.id}.png`);
-      if (n === 1 && existsSync(from)) copyFileSync(from, join(bundle, 'stills', `${way}-after-${g.id}.png`));
+      if (n === 1 && existsSync(from)) copyFileSync(from, join(stills, `${way}-after-${g.id}.png`));
     }
     writeFileSync(join(bundle, `${name}-actions.jsonl`), actions.map((a) => JSON.stringify(a)).join('\n') + '\n');
     writeFileSync(join(bundle, `${name}-report.txt`), r.text || r.error || '');
-    return [(o.repeat ?? 1) > 1 ? `${way} ${n}` : way, s];
+    return [(o.repeat ?? 1) > 1 && !WAYS[way].beside ? `${way} ${n}` : way, s];
   } finally {
     await drive('close');
     dropFolder(cwd);
@@ -180,22 +184,36 @@ async function walkOnce(way, o, n = 1) {
 }
 
 export async function walk(o) {
-  rmSync(join(resolve(o.out), 'stills'), { recursive: true, force: true });
-  const ways = o.only ? [o.only] : Object.keys(WAYS);
+  const at = (n) => join(resolve(o.out), n);
+  const ways = o.only ? [o.only] : Object.keys(WAYS), scored = ways.filter((w) => !WAYS[w].beside), beside = ways.filter((w) => WAYS[w].beside);
+  if (scored.length) rmSync(at('stills'), { recursive: true, force: true });
+  for (const w of beside) for (const f of [w, `${w}.json`, `${w}.md`, `${w}-start.txt`, `${w}-actions.jsonl`, `${w}-report.txt`]) rmSync(at(f), { recursive: true, force: true });
   const repeat = Number(o.repeat ?? 1);
-  const runs = ways.flatMap((w) => Array.from({ length: repeat }, (_, i) => [w, i + 1]));
-  const done = Object.fromEntries(await pool(runs.map(([w, n]) => () => walkOnce(w, o, n)), o.width ?? 2));
-  await sheets(resolve(o.out), o.task.goals.map((g) => g.id));
-  writeFileSync(join(resolve(o.out), 'walk.json'), JSON.stringify(done, null, 2) + '\n');
-  writeFileSync(join(resolve(o.out), 'walk.md'), Object.keys(done).map((w) => describe(w, done[w])).join('\n'));
-  return done;
+  const runs = [
+    ...scored.flatMap((w) => Array.from({ length: repeat }, (_, i) => () => walkOnce(w, o, i + 1))),
+    ...beside.map((w) => () => walkOnce(w, o).catch((e) => [w, { ended: `failed: ${e.message}` }])),
+  ];
+  const all = Object.fromEntries(await pool(runs, o.width ?? 2));
+  const done = Object.fromEntries(Object.entries(all).filter(([w]) => !beside.includes(w)));
+  if (scored.length) {
+    await sheets(resolve(o.out), o.task.goals.map((g) => g.id));
+    writeFileSync(at('walk.json'), JSON.stringify(done, null, 2) + '\n');
+    writeFileSync(at('walk.md'), Object.keys(done).map((w) => describe(w, done[w])).join('\n'));
+  }
+  mkdirSync(resolve(o.out), { recursive: true });
+  for (const w of beside) {
+    writeFileSync(at(`${w}.json`), JSON.stringify(all[w], null, 2) + '\n');
+    writeFileSync(at(`${w}.md`), all[w].counts ? describe(w, all[w]) : `## ${w} walk\n\nThis walk ${all[w].ended}\n`);
+  }
+  return { done, beside: Object.fromEntries(beside.map((w) => [w, all[w]])) };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const f = parseFlags(process.argv.slice(2), ['net', 'json']);
   if (!f._[0] || !f.task || !f.out || (f.only && !WAYS[f.only]) || (f.repeat !== undefined && !(Number.isInteger(Number(f.repeat)) && Number(f.repeat) >= 1))) { console.error('usage: node walk.mjs <screen> --task <walk.json> --out <folder>'); process.exit(2); }
   const screen = /^https?:/.test(f._[0]) ? f._[0] : resolve(f._[0].split('?')[0]) + (f._[0].includes('?') ? '?' + f._[0].split('?')[1] : '');
-  const done = await walk({ ...f, screen, task: JSON.parse(readFileSync(f.task, 'utf8')), label: f.label ?? f.out });
-  console.log(f.json ? JSON.stringify(done) : readFileSync(join(resolve(f.out), 'walk.md'), 'utf8'));
-  process.exit(Object.values(done).every((s) => s.ended === 'success') ? 0 : 1);
+  const { done, beside } = await walk({ ...f, screen, task: JSON.parse(readFileSync(f.task, 'utf8')), label: f.label ?? f.out });
+  console.log(f.json ? JSON.stringify({ ...done, ...beside }) : [...(Object.keys(done).length ? ['walk'] : []), ...Object.keys(beside)].map((n) => readFileSync(join(resolve(f.out), `${n}.md`), 'utf8')).join('\n'));
+  for (const [w, s] of Object.entries(beside)) if (s.ended !== 'success') console.error(`${w}: the walk beside the score did not finish (${s.ended})`);
+  process.exit(Object.values(Object.keys(done).length ? done : beside).every((s) => s.ended === 'success') ? 0 : 1);
 }

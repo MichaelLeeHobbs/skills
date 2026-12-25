@@ -35,15 +35,23 @@ Or read the markdown and copy what you want. Every skill is one file you can hol
 ### As a Claude Code plugin
 
 The repo is also a Claude Code plugin marketplace with one plugin per group below, so you install only
-the groups you use:
+the groups you use. Add the marketplace once:
 
 ```bash
 claude plugin marketplace add MichaelLeeHobbs/skills
-claude plugin install mlh-operations@michaelleehobbs
 ```
 
-Each plugin is named `mlh-<group>`: `mlh-agent-workflow`, `mlh-clean-room`, `mlh-media`,
-`mlh-operations` and `mlh-requirements`. Plugin skills are namespaced by plugin, so `postmortem` runs as
+Then run the line for each group you want:
+
+```bash
+claude plugin install mlh-agent-workflow@michaelleehobbs
+claude plugin install mlh-clean-room@michaelleehobbs
+claude plugin install mlh-media@michaelleehobbs
+claude plugin install mlh-operations@michaelleehobbs
+claude plugin install mlh-requirements@michaelleehobbs
+```
+
+Each plugin is named `mlh-<group>`. Plugin skills are namespaced by plugin, so `postmortem` runs as
 `/mlh-operations:postmortem`. To take new commits, run `claude plugin marketplace update michaelleehobbs`,
 then `claude plugin update mlh-<group>@michaelleehobbs`, or turn on auto-update for the marketplace in
 `/plugin`.

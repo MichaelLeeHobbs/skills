@@ -1,7 +1,7 @@
 // Runs one climb: a fresh agent follows a version of the skill to improve a task's starting draft.
 //
-//   node climb.mjs <task id> --arm <baseline|use|diverge|pairwise> --out <results folder> [--name <run name>]
-//                  [--refs <folder of stills>] [--budget 14] [--rounds 10] [--ledger <file.jsonl>] [--prepare | --carry-on]
+//   node climb.mjs <task id> --arm <baseline|use|diverge|pairwise|diverge-pairwise> --out <results folder> [--name <run name>]
+//                  [--model opus] [--refs <folder of stills>] [--budget 14] [--rounds 10] [--ledger <file.jsonl>] [--prepare | --carry-on]
 //
 // The climb works in an empty folder outside every repository. It gets the skill, the brief, the facts, the draft and
 // the tools, and nothing else: no network, no held-out goals, no exemplar of its own task. --prepare stops before the
@@ -15,7 +15,9 @@ import { ask, dropFolder, parseFlags, runFolder } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const skillFolder = resolve(here, '../../skills/agent-workflow/hill-climb');
-export const ARMS = ['baseline', 'use', 'diverge', 'pairwise'];
+export const ARMS = ['baseline', 'use', 'diverge', 'pairwise', 'diverge-pairwise'];
+// The folders under arms/ an arm is made of. A combined arm has no folder, so it cannot drift from its parts.
+export const partsOf = (arm) => (arm === 'baseline' ? [] : arm.split('-'));
 // research.md lists the changes under test, so no climb may read it.
 const NOT_SHIPPED = ['research.md'];
 
@@ -31,22 +33,23 @@ const lf = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 export function buildSkill(arm, to) {
   mkdirSync(join(to, 'reference'), { recursive: true });
   for (const f of readdirSync(join(skillFolder, 'reference'))) if (!NOT_SHIPPED.includes(f)) copyFileSync(join(skillFolder, 'reference', f), join(to, 'reference', f));
-  const armFolder = join(here, 'arms', arm);
-  const edits = arm === 'baseline' ? [] : JSON.parse(readFileSync(join(armFolder, 'edits.json'), 'utf8')).map((e) => ({ find: e.find.join('\n'), replace: e.replace.join('\n') }));
+  const folders = partsOf(arm).map((part) => join(here, 'arms', part));
+  const edits = folders.flatMap((d) => JSON.parse(readFileSync(join(d, 'edits.json'), 'utf8'))).map((e) => ({ find: e.find.join('\n'), replace: e.replace.join('\n') }));
   writeFileSync(join(to, 'SKILL.md'), applyEdits(lf(join(skillFolder, 'SKILL.md')), edits));
-  if (arm !== 'baseline') for (const f of readdirSync(armFolder)) if (f.endsWith('.md')) copyFileSync(join(armFolder, f), join(to, 'reference', f));
+  for (const d of folders) for (const f of readdirSync(d)) if (f.endsWith('.md')) copyFileSync(join(d, f), join(to, 'reference', f));
 }
 
 export function climbPrompt({ arm, rounds }) {
-  const extra = {
+  const parts = partsOf(arm), notes = {
     use: '\nwork/practice.json describes a first-time user and what they want from the screen. Use it as the goal list the skill asks for. Run the agent that uses the screen on the model `sonnet`.',
     pairwise: '\nReferences: the files in refs/ are stills of two excellent, shipped screens on other subjects. Use them as the references the skill asks for. Do not copy their wording.',
-  }[arm] ?? '';
+  };
+  const extra = parts.map((p) => notes[p] ?? '').join('');
   return `You are improving one piece of work by following a written procedure exactly.
 
 Read skill/SKILL.md and follow it from the top, including the files it links under skill/reference/. It is the whole procedure. Use no other skill, memory or instruction file.
 
-The work: work/brief.md says what the piece is, what the job needs and the rules it must meet. work/facts.md is everything known about the subject. work/start.html is the starting draft you improve.${arm === 'pairwise' ? '' : ' There are no references.'}${extra}
+The work: work/brief.md says what the piece is, what the job needs and the rules it must meet. work/facts.md is everything known about the subject. work/start.html is the starting draft you improve.${parts.includes('pairwise') ? '' : ' There are no references.'}${extra}
 
 Tools:
 - \`node tools/stills.mjs <page.html> <out folder> [states.json]\` takes the same stills every time, on a laptop and on a phone, and can put the page in a named state first. The top of the file explains the states. Judges get these files.
@@ -69,14 +72,14 @@ Rules for this run:
 export function layOut(cwd, o) {
   const task = join(here, 'tasks', o.task);
   for (const d of ['work', 'tools', 'checkpoints', 'final']) mkdirSync(join(cwd, d));
-  for (const f of ['brief.md', 'facts.md', 'start.html', ...(o.arm === 'use' ? ['practice.json'] : [])]) copyFileSync(join(task, f), join(cwd, 'work', f));
+  for (const f of ['brief.md', 'facts.md', 'start.html', ...(partsOf(o.arm).includes('use') ? ['practice.json'] : [])]) copyFileSync(join(task, f), join(cwd, 'work', f));
   buildSkill(o.arm, join(cwd, 'skill'));
   for (const f of ['stills.mjs', 'check.mjs']) copyFileSync(join(here, 'climb-tools', f), join(cwd, 'tools', f));
   const driver = readFileSync(join(here, 'drive.mjs'), 'utf8'), netFlag = "a === '--net' || ", open = 'const CONFINED = false;';
   if (!driver.includes(netFlag) || !driver.includes(open)) throw new Error('could not take the network flag out of the climb\'s copy of drive.mjs, or confine it to the climb\'s folder');
   writeFileSync(join(cwd, 'tools/drive.mjs'), driver.replace(netFlag, '').replace(open, 'const CONFINED = true;'));
-  if (o.arm === 'pairwise') {
-    if (!o.refs || !existsSync(o.refs)) throw new Error('the pairwise arm needs --refs');
+  if (partsOf(o.arm).includes('pairwise')) {
+    if (!o.refs || !existsSync(o.refs)) throw new Error(`the ${o.arm} arm needs --refs`);
     cpSync(resolve(o.refs), join(cwd, 'refs'), { recursive: true });
   }
   writeFileSync(join(cwd, 'prompt.txt'), climbPrompt(o));
@@ -117,7 +120,7 @@ export const CLIMB_PERMISSIONS = {
 };
 
 const step = (cwd, o, prompt, resume, paid) => ask({
-  model: 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
+  model: o.model ?? 'opus', prompt, resume, paid, cwd, mode: 'acceptEdits', timeoutMs: 150 * 60 * 1000,
   ...CLIMB_PERMISSIONS,
   budget: Math.round((o.budget - paid) * 100) / 100, label: `climb ${o.name}`, ledger: o.ledger,
 });
@@ -143,6 +146,8 @@ export async function climb(o) {
     if (finished(before.text)) throw new Error(`${o.name} already finished`);
     // A killed run reports no session and no cost: carrying it on would start a second climb on a fresh budget.
     if (!before.session || before.costUnknown) throw new Error(`${o.name} cannot be carried on (stop: ${before.stop}): a step was killed, so its spend is unknown`);
+    if (o.model && before.model && o.model !== before.model) throw new Error(`${o.name} ran on ${before.model}: it cannot be carried on with ${o.model}`);
+    o = { ...o, model: before.model };
     cwd = before.ranIn;
     if (existsSync(cwd)) throw new Error(`${cwd} is still there: is the climb running?`);
     try { cpSync(out, cwd, { recursive: true, filter: (p) => !['result.json', 'transcripts'].some((n) => p === join(out, n)) }); } catch (e) { dropFolder(cwd); throw e; }
@@ -163,7 +168,7 @@ export async function climb(o) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const f = parseFlags(process.argv.slice(2), ['prepare', 'carry-on']);
   const task = f._[0];
-  if (!task || !existsSync(join(here, 'tasks', basename(task))) || !ARMS.includes(f.arm) || (!f.out && !f.prepare)) { console.error('usage: node climb.mjs <task id> --arm <baseline|use|diverge|pairwise> --out <results folder>'); process.exit(2); }
+  if (!task || !existsSync(join(here, 'tasks', basename(task))) || !ARMS.includes(f.arm) || (!f.out && !f.prepare)) { console.error(`usage: node climb.mjs <task id> --arm <${ARMS.join('|')}> --out <results folder>`); process.exit(2); }
   const r = await climb({ ...f, task, name: f.name ?? `${task}-${f.arm}`, budget: Number(f.budget ?? 14), rounds: Number(f.rounds ?? 10) });
   if (f.prepare) { console.log(r.cwd); process.exit(0); }
   const done = existsSync(join(r.out, 'final/index.html'));

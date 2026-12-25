@@ -12,7 +12,7 @@ It answers two questions stills cannot: what it is like to use a screen, and whe
 | `walk.mjs` | Sends a first-time user through a task on a laptop and on a phone, and writes an evidence bundle: stills, the action log, counts and the user's own account. |
 | `judge.mjs` | Blind judges over those bundles. `pair` compares two versions, `score` applies the frozen rubric and measures its noise, `features` weighs each feature against the needs in the brief. |
 | `climb.mjs` | Runs one climb: a fresh agent follows one version of the skill on one task, in an empty folder with no network. |
-| `arms/<name>/` | What each version changes: `edits.json` against the current `SKILL.md`, plus any extra reference file. `baseline` is the skill as it is. |
+| `arms/<name>/` | What each version changes: `edits.json` against the current `SKILL.md`, plus any extra reference file. `baseline` is the skill as it is. `diverge-pairwise` applies both folders' changes and has none of its own. |
 | `climb-tools/` | What every climb gets beside the driver: the same stills every time, and a check that the page is one self-contained file. |
 | `draft.mjs` | Has a small model write a task's starting draft from its brief and facts. |
 | `rubric.md` | The frozen rubric. The same five criteria for every task. |
@@ -68,6 +68,8 @@ node evals/hill-climb/judge.mjs score bundles/a --task evals/hill-climb/tasks/pa
 node evals/hill-climb/judge.mjs features bundles/a --task evals/hill-climb/tasks/payback/brief.md --out a-features.json
 node --test evals/hill-climb/harness.test.mjs
 ```
+
+The model names default to aliases, which move to a newer model over time. To compare runs, pin full ids: `--model` on `climb.mjs`, `walk.mjs` and `judge.mjs score` or `features`, `--models <id>,<id>` on `judge.mjs pair`, and `ANTHROPIC_DEFAULT_OPUS_MODEL` and `ANTHROPIC_DEFAULT_SONNET_MODEL` in the environment for the agents a climb starts by alias. A climb that is carried on keeps its model. Each ledger row lists the models a run really used.
 
 Add `--ledger costs.jsonl` to any of them to record what each call cost. Keep bundles and results out of the repository.
 

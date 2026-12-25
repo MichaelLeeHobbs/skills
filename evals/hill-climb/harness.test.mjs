@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ARMS, CLIMB_PERMISSIONS, applyEdits, buildSkill, climb, finished, layOut } from './climb.mjs';
+import { ARMS, CLIMB_PERMISSIONS, applyEdits, buildSkill, climb, climbPrompt, finished, layOut, partsOf } from './climb.mjs';
 import { features, noiseFloor, pair, parseFeatures, parsePair, parseScore, pickStills, verdict } from './judge.mjs';
 import { describe as describeWalk, summarise, walk } from './walk.mjs';
 
@@ -484,6 +484,23 @@ test('a climb whose spend is unknown is never carried on', async () => {
   }
 });
 
+test('a climb runs on the model it was given, and a carried-on one keeps it', async () => {
+  const bin = process.env.CLAUDE_BIN, dir = mkdtempSync(join(tmpdir(), 'hc-model-')), out = join(dir, 'out'), ledger = join(dir, 'ledger.jsonl');
+  process.env.CLAUDE_BIN = join(dir, 'no-such-agent');
+  try {
+    const o = { out, ledger, task: 'payback', arm: 'baseline', budget: 14, rounds: 10 };
+    await climb({ ...o, name: `m${process.pid}`, model: 'full-id-1' });
+    mkdirSync(join(out, 'early'));
+    writeFileSync(join(out, 'early/result.json'), JSON.stringify({ model: 'full-id-2', session: 's1', cost: 1, seconds: 1, denied: 0, text: '', ranIn: join(dir, 'gone') }));
+    await assert.rejects(climb({ ...o, name: 'early', model: 'full-id-3', 'carry-on': true }), /ran on full-id-2/);
+    await climb({ ...o, name: 'early', 'carry-on': true });
+    assert.deepEqual(read(ledger).trim().split('\n').map((l) => JSON.parse(l).model), ['full-id-1', 'full-id-2']);
+  } finally {
+    if (bin === undefined) delete process.env.CLAUDE_BIN; else process.env.CLAUDE_BIN = bin;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const reply = (w) => `look: A | neat\nflow: B | short\nfields: B | right\nfeatures: A | enough\noverall: fine\nWINNER: ${w}\nMARGIN: clear`;
 
 test('a win carries its size without losing the vote, and a win of no stated size is void', () => {
@@ -597,6 +614,30 @@ describe('running a climb', () => {
       assert.ok(!files.includes('research.md'), arm);
       for (const [, f] of text.matchAll(/\]\(reference\/([\w-]+\.md)\)/g)) assert.ok(files.includes(f), `${arm} links to ${f}`);
     }
+  });
+
+  test('the combined arm holds every change of both its parts, their files and the references', () => {
+    const { text, files } = skill('diverge-pairwise');
+    for (const part of ['diverge', 'pairwise']) {
+      const edits = JSON.parse(read(join(here, 'arms', part, 'edits.json')));
+      assert.ok(edits.length > 0);
+      for (const e of edits) assert.ok(text.includes(e.replace.join('\n')), `${part}: ${e.replace[0]}`);
+    }
+    assert.deepEqual(files, [...new Set([...skill('diverge').files, ...skill('pairwise').files])].sort());
+
+    const refs = join(dir, 'refs'), cwd = join(dir, 'run-combined');
+    mkdirSync(refs); mkdirSync(cwd);
+    writeFileSync(join(refs, 'one.png'), 'x');
+    assert.throws(() => layOut(join(dir, 'run-combined'), { task: 'payback', arm: 'diverge-pairwise', rounds: 10 }), /--refs/);
+    rmSync(cwd, { recursive: true });
+    mkdirSync(cwd);
+    layOut(cwd, { task: 'payback', arm: 'diverge-pairwise', rounds: 10, refs });
+    assert.deepEqual(readdirSync(join(cwd, 'refs')), ['one.png']);
+    assert.equal(climbPrompt({ arm: 'diverge-pairwise', rounds: 10 }), climbPrompt({ arm: 'pairwise', rounds: 10 }));
+  });
+
+  test('every arm is built from folders that exist', () => {
+    for (const arm of ARMS) for (const part of partsOf(arm)) assert.ok(readdirSync(join(here, 'arms')).includes(part), `${arm}: ${part}`);
   });
 
   test('an edit that no longer fits the skill stops the run', () => {

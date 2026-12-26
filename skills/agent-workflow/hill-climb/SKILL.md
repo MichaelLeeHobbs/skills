@@ -49,14 +49,15 @@ people could apply and get close to the same number.
    product you are matching, a gold answer. With no target, use two or three excellent finished pieces of the
    same kind on other subjects. They set the standard. They are not a template to copy.
    Ask the user for ones they admire. If they have none, find some, and say which you used. Keep them out of
-   the repository and never publish them: they are other people's work. How to pick and capture them, and what
-   to do when you can't: [reference/getting-references.md](reference/getting-references.md).
+   the repository and never publish them: they are other people's work. How, and what to do when you can't:
+   [reference/getting-references.md](reference/getting-references.md). A climb scored only by a metric needs none.
 6. **Guardrails.** Things that must not regress whatever the score does: tests, type checks, build,
    behaviour the user named. A round that breaks one is rejected without being scored.
 7. **Stop rule.** Target score, round budget, and a plateau rule (for example, stop after 3 rounds in a row
    with no accepted change). With two target sizes, both must reach the target score.
 
-Show the frame to the user and get a yes. Changing the rubric mid-climb resets the baseline.
+Show the frame to the user and get a yes. If nobody can be asked, carry on and put the frame in the report.
+Changing the rubric mid-climb resets the baseline.
 
 ## Phase B: calibrate the judge
 
@@ -92,7 +93,7 @@ Checkpoint the starting state in version control. Then, each round:
 6. **Decide.** Accept if the score beats the current best by more than the noise floor and no criterion
    is below its own best accepted score by more than the noise floor. Comparing with the last version only
    would let a criterion sink a little every round. Otherwise revert. Checkpoint every accepted change.
-   **Near the top, compare instead.** Scores bunch up there and stop telling good from better. Once the total,
+   **Near the top of a judged climb, compare instead.** Scores bunch up there and stop telling good from better. Once the total,
    or the criterion you are working on, is above 8 in the current best, accept a change only when it wins a
    blind comparison against the current best in both orders. The brief is in
    [reference/compare-brief.md](reference/compare-brief.md). The scores still say what to work on, and the
@@ -100,6 +101,7 @@ Checkpoint the starting state in version control. Then, each round:
 7. **Log one row**: round, change, per-criterion scores, total, accepted or reverted, and why.
 
 With a held-back set of cases, score it each round too, and accept only if both sets rise past their noise.
+Near the top the comparison decides, and the held-back score must not fall by more than its noise.
 Use its score alone: never read its failures. With a single screen or page, the held-back check is in
 [Guarding against gaming](#guarding-against-gaming).
 
@@ -130,7 +132,8 @@ passed this check, and show the user.
 
 1. Re-score the best version 3 times with fresh judges, on the climb's evidence and on any held-back
    evidence. The climb counts only if each mean beats its baseline by more than the noise floor. If
-   one does not, recommend keeping the original.
+   one does not, recommend keeping the original. With two target sizes, a size that began under the target score
+   can count by itself: see [reference/target-sizes.md](reference/target-sizes.md).
 2. Show the user baseline and final evidence side by side, the score line, and the log. Name the references
    and the target sizes. With two sizes, say for each whether it reached the target score.
 3. Leave the accepted changes as checkpoints the user can read one by one, and say what the next round

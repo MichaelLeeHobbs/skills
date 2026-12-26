@@ -24,12 +24,12 @@ Pick two or three that meet all of these:
 - Finished and in real use, not a concept or a template.
 - Praised by people who know the craft: design awards, curated galleries, practitioners' round-ups. Your own
   opinion is not enough.
-- Good at every target size. Open it at each one, and drop it if it is clumsy there.
+- For a screen, good at every target size. Open it at each one, and drop it if it is clumsy there.
 - Open to anyone. Do not sign up, sign in, pay or accept terms to reach one. If a site refuses automated visits,
   choose another.
 
 List them for the user with the frame: the name, the link, and one line on what each does well. They can swap any
-of them before round 1.
+of them before you calibrate the judge.
 
 ## 3. Capture them
 
@@ -37,7 +37,8 @@ Capture a reference the way you capture the work: the same sizes, the same setti
 
 - **A screen**: at each target size, the opening view and one view in use, such as a form part filled in, a result
   showing, or an article scrolled to its middle. For two references and two sizes that is eight images.
-- **Other work**: the finished piece in the form that the judge sees yours in.
+- **Other work**: the finished piece in the form that the judge sees yours in. If the judge sees what a prompt
+  produces, two or three excellent answers will do.
 
 Look at every capture. Retake one that shows a cookie banner, a loading state or a blank area.
 
@@ -54,7 +55,7 @@ links, never the captures.
 | Nobody can be asked | Find them yourself. Say in the report that you picked them and nobody confirmed them. |
 | You can't fetch or capture pages | Ask the user for screenshots at the target sizes, opening and in use, or for files. |
 | Only some captures work | Use what you have, and name the gap in the report. One good reference is better than a weak second one. |
-| Nobody can be asked and nothing can be fetched or captured | Climb without references, as below. |
+| Nobody can supply any, neither you nor the user | Climb without references, as below. |
 
 **Without references**: write each anchor for a 10 from what the best work of this kind does that an ordinary good
 version doesn't, as something a judge can point at. Do not describe a real piece from memory as if you had looked
@@ -63,6 +64,6 @@ damaged copy alone. Say in the report that there were no references.
 
 ## Check
 
-Before round 1, every reference has the captures from step 3, and you have looked at each one. The frame names each
-reference and says who picked it. The repository's list of changed files shows none of them, and it still shows
-none at each checkpoint.
+Before you calibrate, every reference has the captures from step 3 or the frame names the gap, and you have looked at
+each capture. The frame names each reference and who picked it, or says that there are none. The repository's list
+of changed files shows none of them, and it still shows none at each checkpoint.

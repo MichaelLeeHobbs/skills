@@ -16,7 +16,8 @@ import { ask, dropFolder, parseFlags, runFolder } from './lib.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const skillFolder = resolve(here, '../../skills/agent-workflow/hill-climb');
 export const ARMS = ['baseline', 'use', 'diverge'];
-// The folders under arms/ an arm is made of. A combined arm (`use-diverge`) has no folder, so it cannot drift from its parts.
+// The folders under arms/ an arm is made of. An arm added to ARMS as `use-diverge` applies both
+// folders and has none of its own, so it cannot drift from its parts.
 export const partsOf = (arm) => (arm === 'baseline' ? [] : arm.split('-'));
 // research.md lists the changes under test, so no climb may read it.
 const NOT_SHIPPED = ['research.md'];
@@ -81,8 +82,9 @@ export function layOut(cwd, o) {
   const driver = readFileSync(join(here, 'drive.mjs'), 'utf8'), netFlag = "a === '--net' || ", open = 'const CONFINED = false;';
   if (!driver.includes(netFlag) || !driver.includes(open)) throw new Error('could not take the network flag out of the climb\'s copy of drive.mjs, or confine it to the climb\'s folder');
   writeFileSync(join(cwd, 'tools/drive.mjs'), driver.replace(netFlag, '').replace(open, 'const CONFINED = true;'));
-  if (o.refs) {
-    if (!existsSync(o.refs)) throw new Error(`no --refs folder at ${o.refs}`);
+  // An unset shell variable or an empty folder would start a paid climb that differs from the ones it is compared with.
+  if ('refs' in o) {
+    if (typeof o.refs !== 'string' || !existsSync(o.refs) || !readdirSync(o.refs).length) throw new Error(`--refs needs a folder with stills in it, got: ${o.refs}`);
     cpSync(resolve(o.refs), join(cwd, 'refs'), { recursive: true });
   }
   writeFileSync(join(cwd, 'prompt.txt'), climbPrompt(o));

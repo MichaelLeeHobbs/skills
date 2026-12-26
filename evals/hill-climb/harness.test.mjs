@@ -370,8 +370,11 @@ describe('harness errors say what is wrong and leave nothing behind', () => {
     mkdirSync(join(dir, 'out', name), { recursive: true });
     await assert.rejects(climb({ name, out: join(dir, 'out'), task: 'payback', arm: 'baseline', budget: 14, rounds: 10 }), /exists/);
     assert.deepEqual(leftovers(name), []);
-    await assert.rejects(climb({ name: name + 'p', out: join(dir, 'out'), task: 'payback', arm: 'baseline', refs: join(dir, 'no-refs'), budget: 14, rounds: 10 }), /--refs/);
-    assert.deepEqual(leftovers(name + 'p'), []);
+    mkdirSync(join(dir, 'empty'));
+    for (const refs of [join(dir, 'no-refs'), join(dir, 'empty'), '', undefined]) {
+      await assert.rejects(climb({ name: name + 'p', out: join(dir, 'out'), task: 'payback', arm: 'baseline', refs, budget: 14, rounds: 10 }), /--refs needs a folder/, String(refs));
+      assert.deepEqual(leftovers(name + 'p'), []);
+    }
   });
 
   test('a score with every run void says so and exits 1, never NaN', () => {

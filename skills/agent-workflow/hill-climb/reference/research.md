@@ -7,7 +7,7 @@ Every linked source was opened on 2026-12-08, most at abstract level. Evidence l
 ## What was measured, December 2026
 
 - **What was compared.** The skill as it was, against two changed versions: `pairwise`, and `pairwise` plus divergent whole drafts. Each climbed seven screen tasks twice, 42 climbs in all. Finished screens were scored on a frozen ten-point rubric.
-- **Result.** `pairwise` scored 0.49 points higher (standard error 0.16) and lost one task of seven. Adding divergent drafts scored 0.56 higher (standard error 0.08), a tie, and cost 71% more a climb. `pairwise` went into the skill: the anchor for a 10, references when there is no target to match, and the blind comparison near the top.
+- **Result.** `pairwise` scored 0.49 points higher (standard error 0.16) and lost one task of seven. With divergent drafts added, the gain over the old skill was 0.56 (standard error 0.08). That is a tie with `pairwise`, and it cost 71% more a climb. `pairwise` went into the skill: the anchor for a 10, references when there is no target to match, and the blind comparison near the top.
 - **What the gain depended on.** Every `pairwise` climb was also given stills of two excellent shipped screens, and the old skill was given none. No run separates the wording from the references.
 - **Not tested.** References that the user or the agent picked, climbing without any, settling the target sizes first, a score for each size, and any work that isn't a screen. The measurement says nothing about them.
 

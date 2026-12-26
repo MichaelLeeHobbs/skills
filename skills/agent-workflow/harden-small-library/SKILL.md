@@ -7,8 +7,8 @@ description: >-
   type-level tests, mutation testing, a docs check and a packaging check, and every bug claim needs a
   failing test. Use for "harden this library", "get this package ready for 1.0", "review until clean",
   "make sure this is solid before the major release". NOT for a large or broad codebase (the loop may
-  never end), a one-off review of a diff, or raising a score on something fuzzy (that is hill-climb,
-  which keeps a change when a number rises; this one hunts bugs and stops when a round finds none).
+  never end), a one-off review of a diff, or raising a score on something fuzzy (that needs a
+  loop that keeps a change when a number rises; this one hunts bugs and stops when a round finds none).
 ---
 
 # Harden a small library until a round comes back clean

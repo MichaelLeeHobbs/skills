@@ -13,9 +13,7 @@ This repo keeps that small enough to audit. Almost every skill is prose only. A 
 deterministic job done (parsing a table, counting IDs) may ship a script, and only on strict terms: Node
 ESM in the skill's own `scripts/` folder, Node built-ins only, no dependencies, no install step, no
 network, and tests with fixtures beside it. Today only `srs`, `srs-verify` and `youtube-transcript` carry
-scripts. Read those before you install them; no other skill has code to read. The `evals/` folder
-holds test harnesses that start agents and a browser to measure whether a skill change helps. It is
-never installed with a skill, and you never need it to use one.
+scripts. Read those before you install them; no other skill has code to read.
 
 ## Install
 
@@ -113,8 +111,19 @@ Directing the agent itself.
 | Skill | What it does |
 |---|---|
 | `optimize-agent-instructions` | Audit and tighten any file that instructs an agent: a context file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`), a skill, a command, a subagent definition. Sizes the cut by when the file loads, strips rationale that does not change behavior, and catches a description too vague to ever fire. |
-| `hill-climb` | Improve something fuzzy (a screen, a prompt, generated code) as a scored loop. Freezes a metric or a judge rubric with anchors, measures the judge's noise floor, then keeps one change per round only if the score beats the noise or, near the top, it wins a blind comparison. Asks for work you admire as the standard, and finds some if you have none. For a screen, settles desktop, phone or both first, and with both each must pass. Blind judges, guardrails, and a gaming check. |
 | `harden-small-library` | Drive a small, narrow JavaScript or TypeScript library toward near-perfect before a major or final release. Repeats a full round (fresh-eyes code review, property-based fuzzing, type-level tests, mutation testing, a docs check, a packaging check) until one finds no bugs. Every bug claim needs a failing test, and a part that could not run, or ran over nothing, does not count as passed. Warns before starting on a codebase too large for the loop to end. |
+
+`hill-climb` moved to [software-factory](https://github.com/MichaelLeeHobbs/software-factory), a Claude
+Code plugin, where it runs as `/swf:hill-climb`. Its test harness moved with it. To install the plugin:
+
+```bash
+claude plugin marketplace add MichaelLeeHobbs/software-factory
+claude plugin install swf@software-factory
+```
+
+Then finish the setup in [its README](https://github.com/MichaelLeeHobbs/software-factory#install). Once
+you have it, drop the old copy: update the `mlh-agent-workflow` plugin as shown under
+[Install](#as-a-claude-code-plugin), or delete the `hill-climb` folder that `npx skills add` copied.
 
 ### clean-room
 
@@ -149,8 +158,7 @@ claude plugin install mlh-oie@oie-agent-skills
 One limit on code and three quality bars. The reasoning is in [AGENTS.md](./AGENTS.md).
 
 1. **Scripts only on strict terms.** Node ESM under a skill's `scripts/` folder, Node built-ins only, no
-   dependencies, with tests and fixtures that pass under `node --test`. Prose first. The one other place
-   for code is `evals/`, which is never installed.
+   dependencies, with tests and fixtures that pass under `node --test`. Prose first.
 2. **No agent-specific names.** No model names, no tool names, no `~/.claude` paths. A skill that names
    one agent is a skill that breaks on every other.
 3. **Degrade gracefully.** A skill that wants eight parallel workers still has to do something useful on

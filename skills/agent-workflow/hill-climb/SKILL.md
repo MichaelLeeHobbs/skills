@@ -28,25 +28,36 @@ people could apply and get close to the same number.
 
 ## Phase A: frame (frozen before round 1)
 
-1. **Score.** The metric, or a rubric of 3 to 6 criteria, each with anchors that say what a 3, a 6 and a
+1. **Target sizes.** For a screen only. Other work skips this step. Ask whether it is for desktop, phone or
+   both. If the request makes that clear, say which you are using instead of asking. If nobody can be asked,
+   state your assumption in the report. Capture and judge only the target sizes. With both, each gets its own
+   score and each must pass: [reference/target-sizes.md](reference/target-sizes.md).
+2. **Score.** The metric, or a rubric of 3 to 6 criteria, each with anchors that say what a 3, a 6 and a
    9 look like. "Spacing matches the reference within a few pixels" is a criterion. "Polished" is not.
+   Add an anchor for a 10: open the references and write down, for each criterion, what the best of them does
+   that an ordinary good version does not. A 10 is as good as that, in a way that suits this subject.
    The judge brief template is in [reference/judge-brief.md](reference/judge-brief.md).
-2. **Evidence.** What the judge sees each round: screenshots at named viewports and states, test output,
-   a diff, the rendered text. Same capture, same settings, every round. Take inputs from real use first,
+3. **Evidence.** What the judge sees each round: screenshots at the target sizes in named states, test
+   output, a diff, the rendered text. Same capture, same settings, every round. Take inputs from real use first,
    then from reported problems, then write some by hand. Invent the rest only to fill a gap you can name.
-3. **Held-back evidence.** Inputs, user goals, states or viewports that the climb is never shown. With
+4. **Held-back evidence.** Inputs, user goals or states that the climb is never shown. With
    many cases, split them at random into a climb set and a held-back set. With a single screen or page,
    write a second set of goals or states for it. Without this, a climb learns its own test. A metric
    that covers the whole thing, such as bundle size, needs none. If a judge scores the climb and nothing
    can be held back, tell the user that the final score shows a direction and proves no gain.
-4. **References.** The target the judge compares against, when there is one: mockups, screenshots of the
-   product you are matching, a gold answer.
-5. **Guardrails.** Things that must not regress whatever the score does: tests, type checks, build,
+5. **References.** The target the judge compares against, when there is one: mockups, screenshots of the
+   product you are matching, a gold answer. With no target, use two or three excellent finished pieces of the
+   same kind on other subjects. They set the standard. They are not a template to copy.
+   Ask the user for ones they admire. If they have none, find some, and say which you used. Keep them out of
+   the repository and never publish them: they are other people's work. How, and what to do when you can't:
+   [reference/getting-references.md](reference/getting-references.md). A climb scored only by a metric needs none.
+6. **Guardrails.** Things that must not regress whatever the score does: tests, type checks, build,
    behaviour the user named. A round that breaks one is rejected without being scored.
-6. **Stop rule.** Target score, round budget, and a plateau rule (for example, stop after 3 rounds in a row
-   with no accepted change).
+7. **Stop rule.** Target score, round budget, and a plateau rule (for example, stop after 3 rounds in a row
+   with no accepted change). With two target sizes, both must reach the target score.
 
-Show the frame to the user and get a yes. Changing the rubric mid-climb resets the baseline.
+Show the frame to the user and get a yes. If nobody can be asked, carry on and put the frame in the report.
+Changing the rubric mid-climb resets the baseline.
 
 ## Phase B: calibrate the judge
 
@@ -82,9 +93,15 @@ Checkpoint the starting state in version control. Then, each round:
 6. **Decide.** Accept if the score beats the current best by more than the noise floor and no criterion
    is below its own best accepted score by more than the noise floor. Comparing with the last version only
    would let a criterion sink a little every round. Otherwise revert. Checkpoint every accepted change.
+   **Near the top of a judged climb, compare instead.** Scores bunch up there and stop telling good from better. Once the total,
+   or the criterion you are working on, is above 8 in the current best, accept a change only when it wins a
+   blind comparison against the current best in both orders. The brief is in
+   [reference/compare-brief.md](reference/compare-brief.md). The scores still say what to work on, and the
+   floors on the other criteria still hold.
 7. **Log one row**: round, change, per-criterion scores, total, accepted or reverted, and why.
 
 With a held-back set of cases, score it each round too, and accept only if both sets rise past their noise.
+Near the top the comparison decides, and the held-back score must not fall by more than its noise.
 Use its score alone: never read its failures. With a single screen or page, the held-back check is in
 [Guarding against gaming](#guarding-against-gaming).
 
@@ -115,8 +132,10 @@ passed this check, and show the user.
 
 1. Re-score the best version 3 times with fresh judges, on the climb's evidence and on any held-back
    evidence. The climb counts only if each mean beats its baseline by more than the noise floor. If
-   one does not, recommend keeping the original.
-2. Show the user baseline and final evidence side by side, the score line, and the log.
+   one does not, recommend keeping the original. With two target sizes, a size that began under the target score
+   can count by itself: see [reference/target-sizes.md](reference/target-sizes.md).
+2. Show the user baseline and final evidence side by side, the score line, and the log. Name the references
+   and the target sizes. With two sizes, say for each whether it reached the target score.
 3. Leave the accepted changes as checkpoints the user can read one by one, and say what the next round
    would have tried.
 
@@ -124,7 +143,8 @@ passed this check, and show the user.
 
 Judge in a separate pass that starts from only the rubric, references and evidence. Write the score
 before you re-read the change you made. Calibrate harder: 5 baseline scores instead of 3, because a judge
-that shares your memory of the change is noisier. If you cannot view images, climb only on deterministic
+that shares your memory of the change is noisier. Near the top, make the blind comparison in two such
+passes, one in each order. If you cannot view images, climb only on deterministic
 metrics, and say so rather than judging screenshots you cannot see.
 
 ## It is working if

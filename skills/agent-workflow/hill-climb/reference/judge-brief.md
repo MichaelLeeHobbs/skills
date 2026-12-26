@@ -18,6 +18,7 @@ Evidence: [attached files, each labelled the same way every round]
 Rubric (score each criterion 0 to 10, decimals allowed):
 
 1. [criterion]: 3 = [what a 3 looks like]. 6 = [what a 6 looks like]. 9 = [what a 9 looks like].
+   10 = [what the best reference does that a 9 does not].
 2. ...
 
 Rules:
@@ -35,6 +36,25 @@ criterion 2: <score> | <one sentence>
 total: <mean of the criteria, one decimal>
 weakest: <criterion number> | <the single change that would raise it most>
 ```
+
+## With two target sizes
+
+Label every evidence file with its size. Write anchors that can be read at either size. Replace the answer shape
+with this one:
+
+```
+Score every criterion twice: once from the desktop evidence alone, once from the phone evidence alone. A strong
+version at one size earns nothing for the other.
+
+criterion 1: desktop <score>, phone <score> | <one sentence: what keeps the lower one from the next anchor>
+criterion 2: desktop <score>, phone <score> | <one sentence>
+...
+desktop: <mean of the desktop scores, one decimal>
+phone: <mean of the phone scores, one decimal>
+weakest: <criterion number>, <desktop or phone> | <the single change that would raise it most>
+```
+
+[target-sizes.md](target-sizes.md) says how to turn these into the numbers that the rules use.
 
 ## Writing anchors
 
@@ -55,3 +75,5 @@ One table, one row per round, kept beside the work.
 | 1 | align form labels to a 16px grid | 5.0 | 6.4 | 5.6 | 5.7 | accepted | C3 +1.5 |
 | 2 | darken secondary text | 4.6 | 6.3 | 5.6 | 5.5 | reverted | below best |
 | 3 | add section headings | | | | | rejected | broke a snapshot test |
+
+With two target sizes, add a Desktop and a Phone column before Total.

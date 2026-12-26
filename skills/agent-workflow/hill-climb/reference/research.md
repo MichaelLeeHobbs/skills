@@ -1,8 +1,17 @@
 # Research: why a climb plateaus at polished-average
 
-Background for a planned revision of this skill (stage 1 of MichaelLeeHobbs/software-factory#137). It is evidence and a test plan, not instructions. `SKILL.md` does not change until stage 2 shows a gain.
+Background for a planned revision of this skill (stage 1 of MichaelLeeHobbs/software-factory#137). It is evidence and a test plan, not instructions. The round that followed was smaller than the plan and used screens only. Its result comes first.
 
 Every linked source was opened on 2026-12-08, most at abstract level. Evidence labels: **strong** (peer-reviewed or replicated, with numbers), **medium** (one solid study, or strong evidence from a neighbouring domain), **thin** (one preprint, an essay, or inference). No study found tests an edit-and-score loop on subjective work, so every "for this skill" paragraph is an inference that stage 2 has to test.
+
+## What was measured, December 2026
+
+- **What was compared.** The skill as it was, against two changed versions: `pairwise`, and `pairwise` plus divergent whole drafts. Each climbed seven screen tasks twice, 42 climbs in all. Finished screens were scored on a frozen ten-point rubric.
+- **Result.** `pairwise` scored 0.49 points higher (standard error 0.16) and lost one task of seven. With divergent drafts added, the gain over the old skill was 0.56 (standard error 0.08). That is a tie with `pairwise`, and it cost 71% more a climb. `pairwise` went into the skill: the anchor for a 10, references when there is no target to match, and the blind comparison near the top.
+- **What the gain depended on.** Every `pairwise` climb was also given stills of two excellent shipped screens, and the old skill was given none. No run separates the wording from the references.
+- **Not tested.** References that the user or the agent picked, climbing without any, settling the target sizes first, a score for each size, and any work that isn't a screen. The measurement says nothing about them.
+
+Numbers by task: [results](https://github.com/MichaelLeeHobbs/skills/issues/68#issuecomment-8080207327), and [the owner's blind picks](https://github.com/MichaelLeeHobbs/skills/issues/68#issuecomment-8082700392).
 
 ## 1. Typicality bias and mode collapse
 

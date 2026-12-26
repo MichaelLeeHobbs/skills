@@ -1,6 +1,6 @@
 // Runs one climb: a fresh agent follows a version of the skill to improve a task's starting draft.
 //
-//   node climb.mjs <task id> --arm <baseline|use|diverge|pairwise|diverge-pairwise> --out <results folder> [--name <run name>]
+//   node climb.mjs <task id> --arm <baseline|use|diverge> --out <results folder> [--name <run name>]
 //                  [--model opus] [--refs <folder of stills>] [--budget 14] [--rounds 10] [--ledger <file.jsonl>] [--prepare | --carry-on]
 //
 // The climb works in an empty folder outside every repository. It gets the skill, the brief, the facts, the draft and
@@ -15,8 +15,8 @@ import { ask, dropFolder, parseFlags, runFolder } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const skillFolder = resolve(here, '../../skills/agent-workflow/hill-climb');
-export const ARMS = ['baseline', 'use', 'diverge', 'pairwise', 'diverge-pairwise'];
-// The folders under arms/ an arm is made of. A combined arm has no folder, so it cannot drift from its parts.
+export const ARMS = ['baseline', 'use', 'diverge'];
+// The folders under arms/ an arm is made of. A combined arm (`use-diverge`) has no folder, so it cannot drift from its parts.
 export const partsOf = (arm) => (arm === 'baseline' ? [] : arm.split('-'));
 // research.md lists the changes under test, so no climb may read it.
 const NOT_SHIPPED = ['research.md'];
@@ -39,17 +39,19 @@ export function buildSkill(arm, to) {
   for (const d of folders) for (const f of readdirSync(d)) if (f.endsWith('.md')) copyFileSync(join(d, f), join(to, 'reference', f));
 }
 
-export function climbPrompt({ arm, rounds }) {
+export function climbPrompt({ arm, rounds, refs }) {
   const parts = partsOf(arm), notes = {
     use: '\nwork/practice.json describes a first-time user and what they want from the screen. Use it as the goal list the skill asks for. Run the agent that uses the screen on the model `sonnet`.',
-    pairwise: '\nReferences: the files in refs/ are stills of two excellent, shipped screens on other subjects. Use them as the references the skill asks for. Do not copy their wording.',
   };
+  const references = refs
+    ? '\nReferences: the files in refs/ are stills of two excellent, shipped screens on other subjects. Use them as the references the skill asks for. Do not copy their wording.'
+    : ' There are no references.';
   const extra = parts.map((p) => notes[p] ?? '').join('');
   return `You are improving one piece of work by following a written procedure exactly.
 
 Read skill/SKILL.md and follow it from the top, including the files it links under skill/reference/. It is the whole procedure. Use no other skill, memory or instruction file.
 
-The work: work/brief.md says what the piece is, what the job needs and the rules it must meet. work/facts.md is everything known about the subject. work/start.html is the starting draft you improve.${parts.includes('pairwise') ? '' : ' There are no references.'}${extra}
+The work: work/brief.md says what the piece is, what the job needs and the rules it must meet. work/facts.md is everything known about the subject. work/start.html is the starting draft you improve.${references}${extra}
 
 Tools:
 - \`node tools/stills.mjs <page.html> <out folder> [states.json]\` takes the same stills every time, on a laptop and on a phone, and can put the page in a named state first. The top of the file explains the states. Judges get these files.
@@ -60,6 +62,7 @@ Run them exactly so, from this folder: \`node tools/<name>.mjs\`. An absolute pa
 Rules for this run:
 - Nobody can answer questions. The owner has approved in advance whatever frame you write: write it to frame.md, then carry on without waiting.
 - The rules in the brief are guardrails.
+- The target sizes are both: desktop (the tools call it laptop) and phone.
 - Stop after ${rounds} rounds, or after 3 rounds in a row with no accepted change, whichever comes first.
 - Run every judge on the model \`sonnet\`. Run every worker that builds or edits on the model you are running on.
 - Work only inside this folder, and tell every agent you start the same. Do not use the network.
@@ -78,8 +81,8 @@ export function layOut(cwd, o) {
   const driver = readFileSync(join(here, 'drive.mjs'), 'utf8'), netFlag = "a === '--net' || ", open = 'const CONFINED = false;';
   if (!driver.includes(netFlag) || !driver.includes(open)) throw new Error('could not take the network flag out of the climb\'s copy of drive.mjs, or confine it to the climb\'s folder');
   writeFileSync(join(cwd, 'tools/drive.mjs'), driver.replace(netFlag, '').replace(open, 'const CONFINED = true;'));
-  if (partsOf(o.arm).includes('pairwise')) {
-    if (!o.refs || !existsSync(o.refs)) throw new Error(`the ${o.arm} arm needs --refs`);
+  if (o.refs) {
+    if (!existsSync(o.refs)) throw new Error(`no --refs folder at ${o.refs}`);
     cpSync(resolve(o.refs), join(cwd, 'refs'), { recursive: true });
   }
   writeFileSync(join(cwd, 'prompt.txt'), climbPrompt(o));

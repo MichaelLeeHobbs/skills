@@ -370,7 +370,7 @@ describe('harness errors say what is wrong and leave nothing behind', () => {
     mkdirSync(join(dir, 'out', name), { recursive: true });
     await assert.rejects(climb({ name, out: join(dir, 'out'), task: 'payback', arm: 'baseline', budget: 14, rounds: 10 }), /exists/);
     assert.deepEqual(leftovers(name), []);
-    await assert.rejects(climb({ name: name + 'p', out: join(dir, 'out'), task: 'payback', arm: 'pairwise', budget: 14, rounds: 10 }), /--refs/);
+    await assert.rejects(climb({ name: name + 'p', out: join(dir, 'out'), task: 'payback', arm: 'baseline', refs: join(dir, 'no-refs'), budget: 14, rounds: 10 }), /--refs/);
     assert.deepEqual(leftovers(name + 'p'), []);
   });
 
@@ -654,7 +654,7 @@ describe('running a climb', () => {
 
   test('every arm is the current skill plus its own change, and none ships the list of changes under test', () => {
     const base = skill('baseline');
-    assert.deepEqual(base.files, ['isolated-agent-rules.md', 'judge-brief.md']);
+    assert.deepEqual(base.files, ['compare-brief.md', 'getting-references.md', 'isolated-agent-rules.md', 'judge-brief.md', 'target-sizes.md']);
     for (const arm of ARMS.filter((a) => a !== 'baseline')) {
       const { text, files } = skill(arm);
       assert.notEqual(text, base.text, arm);
@@ -663,24 +663,28 @@ describe('running a climb', () => {
     }
   });
 
-  test('the combined arm holds every change of both its parts, their files and the references', () => {
-    const { text, files } = skill('diverge-pairwise');
-    for (const part of ['diverge', 'pairwise']) {
+  test('a combined arm holds every change of both its parts and their files', () => {
+    const { text, files } = skill('use-diverge');
+    for (const part of ['use', 'diverge']) {
       const edits = JSON.parse(read(join(here, 'arms', part, 'edits.json')));
       assert.ok(edits.length > 0);
       for (const e of edits) assert.ok(text.includes(e.replace.join('\n')), `${part}: ${e.replace[0]}`);
     }
-    assert.deepEqual(files, [...new Set([...skill('diverge').files, ...skill('pairwise').files])].sort());
+    assert.deepEqual(files, [...new Set([...skill('use').files, ...skill('diverge').files])].sort());
+  });
 
-    const refs = join(dir, 'refs'), cwd = join(dir, 'run-combined');
+  test('any arm can be given references, and a climb without them is told there are none', () => {
+    const refs = join(dir, 'refs'), cwd = join(dir, 'run-refs');
     mkdirSync(refs); mkdirSync(cwd);
     writeFileSync(join(refs, 'one.png'), 'x');
-    assert.throws(() => layOut(join(dir, 'run-combined'), { task: 'payback', arm: 'diverge-pairwise', rounds: 10 }), /--refs/);
-    rmSync(cwd, { recursive: true });
-    mkdirSync(cwd);
-    layOut(cwd, { task: 'payback', arm: 'diverge-pairwise', rounds: 10, refs });
+    layOut(cwd, { task: 'payback', arm: 'baseline', rounds: 10, refs });
     assert.deepEqual(readdirSync(join(cwd, 'refs')), ['one.png']);
-    assert.equal(climbPrompt({ arm: 'diverge-pairwise', rounds: 10 }), climbPrompt({ arm: 'pairwise', rounds: 10 }));
+    const told = read(join(cwd, 'prompt.txt'));
+    assert.match(told, /files in refs\//);
+    assert.doesNotMatch(told, /There are no references/);
+    const without = climbPrompt({ arm: 'baseline', rounds: 10 });
+    assert.match(without, /There are no references/);
+    assert.doesNotMatch(without, /refs\//);
   });
 
   test('every arm is built from folders that exist', () => {

@@ -121,9 +121,9 @@ claude plugin marketplace add MichaelLeeHobbs/software-factory
 claude plugin install swf@software-factory
 ```
 
-Then finish the setup in [its README](https://github.com/MichaelLeeHobbs/software-factory#install). If you
-copied `hill-climb` from here with `npx skills add`, delete that copy once you have the plugin: it gets no
-more updates.
+Then finish the setup in [its README](https://github.com/MichaelLeeHobbs/software-factory#install). Once
+you have it, drop the old copy: update the `mlh-agent-workflow` plugin as shown under
+[Install](#as-a-claude-code-plugin), or delete the `hill-climb` folder that `npx skills add` copied.
 
 ### clean-room
 

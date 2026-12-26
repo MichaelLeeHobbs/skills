@@ -47,7 +47,9 @@ but should not carry code, the [generated tools](#generated-tools) pattern below
 
 #### Evals
 
-No skill here has one today. `evals/<skill>/` holds the harness that tests whether a change makes a skill better. It is never installed with
+No skill here has a harness today. Whoever adds one puts its tests back on the profile's `verify:` line.
+
+`evals/<skill>/` holds the harness that tests whether a change makes a skill better. It is never installed with
 a skill, and no skill body may mention it. So it may do what a skill script may not: start a browser, run an
 agent, name models and tools. It is still Node ESM with built-ins only, with tests that make no model calls.
 Results, and other people's work used as a quality bar, stay out of the repo.
